@@ -163,8 +163,8 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
     [onUpdate]
   );
 
-  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const nextTitle = e.target.value;
+  const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const nextTitle = e.target.value.replace(/\r?\n/g, ' ');
     setTitle(nextTitle);
     scheduleUpdate({ title: nextTitle, content: draftRef.current.content }, 'title');
   };
@@ -341,6 +341,7 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
       {!isFullScreen && (
         <div style={{ padding: '12px 18px 6px', flexShrink: 0, display: 'flex', alignItems: 'center' }} className="note-title-container">
           <input
+            aria-label="Notebook title"
             value={title}
             onChange={handleTitleChange}
             placeholder="Untitled note title…"
@@ -362,6 +363,21 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
               fontFamily: 'var(--serif-font)',
               transition: 'border-color 0.15s ease, box-shadow 0.15s ease, width 0.1s ease',
             }}
+          />
+          <textarea
+            aria-label="Notebook title"
+            className="note-title-input note-title-mobile"
+            value={title}
+            onChange={handleTitleChange}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+              }
+            }}
+            placeholder="Untitled note title…"
+            spellCheck={false}
+            autoComplete="off"
+            rows={2}
           />
         </div>
       )}
@@ -451,7 +467,10 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
           <button
             onClick={mobileTab === 'write' ? toggleFullScreenWrite : toggleFullScreenPreview}
             title={`Full Screen ${mobileTab.charAt(0).toUpperCase() + mobileTab.slice(1)}`}
+            className="nb-touch-target"
             style={{
+              minWidth: 36,
+              minHeight: 36,
               padding: '7px 10px',
               background: 'var(--bg-app)',
               border: '1px solid var(--border)',
@@ -462,6 +481,7 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: 4,
             }}
           >
@@ -532,6 +552,7 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
 
           <textarea
             ref={taRef}
+            className="editor-textarea"
             value={content}
             onChange={handleContentChange}
             placeholder="Start writing in Markdown…"
@@ -553,6 +574,7 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
               color: 'var(--ink)',
               background: 'var(--bg-paper)',
               overflowY: 'auto',
+              boxSizing: 'border-box',
             }}
           />
         </div>
@@ -634,6 +656,9 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
         .note-title-input {
           field-sizing: content;
         }
+        .note-title-mobile {
+          display: none;
+        }
         .note-title-input:hover {
           border-color: var(--ink-muted) !important;
         }
@@ -644,10 +669,39 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
         }
 
         @media (max-width: 820px) {
-          .note-title-container { padding: 10px 12px 4px !important; }
-          .note-title-input { padding: 8px 12px !important; font-size: 18px !important; }
+          .note-title-container {
+            padding: 8px 12px 4px !important;
+            width: 100% !important;
+            box-sizing: border-box !important;
+          }
+          input.note-title-input {
+            display: none;
+          }
+          .note-title-mobile {
+            display: block;
+            width: 100%;
+            min-width: 0;
+            max-height: 30vh;
+            box-sizing: border-box;
+            padding: 7px 10px;
+            font-family: var(--serif-font);
+            font-size: 17px;
+            font-weight: 600;
+            line-height: 1.4;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            outline: none;
+            background: var(--bg-app);
+            color: var(--ink);
+            overflow-wrap: anywhere;
+            overflow-y: auto;
+            resize: none;
+          }
           .desktop-only-pane-header { display: none !important; }
-          .mobile-tabs { display: ${isFullScreen ? 'none' : 'flex'} !important; }
+          .mobile-tabs {
+            display: ${isFullScreen ? 'none' : 'flex'} !important;
+            padding: 6px 10px !important;
+          }
           .write-pane  {
             flex: 0 0 100% !important;
             display: ${fullScreenMode === 'preview' ? 'none' : fullScreenMode === 'write' ? 'block' : mobileTab === 'write' ? 'block' : 'none'} !important;
@@ -656,6 +710,10 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
             flex: 0 0 100% !important;
             border-left: none !important;
             display: ${fullScreenMode === 'write' ? 'none' : fullScreenMode === 'preview' ? 'block' : mobileTab === 'preview' ? 'block' : 'none'} !important;
+          }
+          .editor-textarea,
+          .prose-notebook {
+            padding: 12px 14px 140px !important;
           }
         }
       `}</style>

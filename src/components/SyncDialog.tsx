@@ -710,6 +710,7 @@ const panelStyle: React.CSSProperties = {
   maxHeight: '88vh',
   overflowY: 'auto',
   border: '1px solid var(--border)',
+  boxSizing: 'border-box',
 };
 
 const closeBtnStyle: React.CSSProperties = {

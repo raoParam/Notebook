@@ -14,6 +14,10 @@ export function SettingsModal({
   onClose,
   autoSyncEnabled = false,
   onToggleAutoSync,
+  pairings,
+  connectedPeerIds,
+  onAddPairing,
+  onRemovePairing,
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -400,6 +404,10 @@ export function SettingsModal({
                 autoSyncEnabled={autoSyncEnabled}
                 onToggleAutoSync={onToggleAutoSync}
                 onNotify={setNotification}
+                pairings={pairings}
+                connectedPeerIds={connectedPeerIds}
+                onAddPairing={onAddPairing}
+                onRemovePairing={onRemovePairing}
               />
             )}
           </div>

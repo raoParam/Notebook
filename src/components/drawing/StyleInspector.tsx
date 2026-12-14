@@ -13,6 +13,8 @@ export interface StyleInspectorProps {
   strokeStyle: StrokeStyle;
   fontSize: number;
   opacity: number;
+  isCompact?: boolean;
+  onClose?: () => void;
   onUpdateProperty: (patch: Partial<DrawingElement>) => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -29,32 +31,58 @@ export function StyleInspector({
   strokeStyle,
   fontSize,
   opacity,
+  isCompact = false,
+  onClose,
   onUpdateProperty,
   onDuplicate,
   onDelete,
 }: StyleInspectorProps) {
   return (
     <div
-      style={{
-        position: 'absolute',
-        top: 14,
-        left: 14,
-        zIndex: 25,
-        width: 230,
-        maxHeight: 'calc(100% - 28px)',
-        overflowY: 'auto',
-        background: 'var(--bg-paper)',
-        border: '1px solid var(--border)',
-        borderRadius: 12,
-        padding: '14px',
-        boxShadow: '0 8px 24px -4px rgba(0, 0, 0, 0.14)',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 14,
-        userSelect: 'none',
-      }}
+      className="nb-drawing-inspector"
+      role={isCompact ? 'region' : undefined}
+      aria-label="Drawing properties"
+      style={
+        isCompact
+          ? {
+              position: 'absolute',
+              left: 8,
+              right: 8,
+              bottom: 8,
+              zIndex: 35,
+              maxHeight: '46dvh',
+              overflowY: 'auto',
+              background: 'var(--bg-paper)',
+              border: '1px solid var(--border)',
+              borderRadius: 12,
+              padding: '12px 14px',
+              boxShadow: '0 10px 28px -4px rgba(0, 0, 0, 0.24)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              userSelect: 'none',
+            }
+          : {
+              position: 'absolute',
+              top: 14,
+              left: 14,
+              zIndex: 25,
+              width: 230,
+              maxHeight: 'calc(100% - 28px)',
+              overflowY: 'auto',
+              background: 'var(--bg-paper)',
+              border: '1px solid var(--border)',
+              borderRadius: 12,
+              padding: '14px',
+              boxShadow: '0 8px 24px -4px rgba(0, 0, 0, 0.14)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              userSelect: 'none',
+            }
+      }
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <span
           style={{
             fontSize: 12,
@@ -70,19 +98,46 @@ export function StyleInspector({
             ? 'Element Properties'
             : 'Tool Defaults'}
         </span>
-        {primarySelected && (
-          <span
-            style={{
-              fontSize: 11,
-              background: 'var(--hover)',
-              padding: '2px 6px',
-              borderRadius: 4,
-              color: 'var(--ink-soft)',
-            }}
-          >
-            {selectedIds.length > 1 ? 'Multiple' : primarySelected.type}
-          </span>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          {primarySelected && (
+            <span
+              style={{
+                fontSize: 11,
+                background: 'var(--hover)',
+                padding: '2px 6px',
+                borderRadius: 4,
+                color: 'var(--ink-soft)',
+              }}
+            >
+              {selectedIds.length > 1 ? 'Multiple' : primarySelected.type}
+            </span>
+          )}
+          {isCompact && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close styling panel"
+              className="nb-touch-target"
+              style={{
+                minWidth: 36,
+                minHeight: 36,
+                padding: '0 10px',
+                borderRadius: 8,
+                border: '1px solid var(--border)',
+                background: 'var(--bg-app)',
+                color: 'var(--ink)',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              Done
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Stroke Color */}

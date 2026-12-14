@@ -307,5 +307,30 @@ describe('Modules Components', () => {
 
       expect(handleNew).toHaveBeenCalled();
     });
+
+    it('keeps the New Module label visible with a 44px touch target in the mobile header', async () => {
+      const container = await renderElement(
+        <ModulesHeader totalModules={7} onNewModule={vi.fn()} onOpenSettings={vi.fn()} />
+      );
+      const action = container.querySelector<HTMLButtonElement>('.modules-header-new')!;
+      expect(action.textContent).toBe('New Module');
+      expect(action.disabled).toBe(false);
+
+      // jsdom parses media rules but does not apply viewport layout.
+      const rules = [...container.querySelectorAll('style')].flatMap((style) =>
+        Array.from(style.sheet?.cssRules ?? [])
+      );
+      const mobile = rules.find((rule): rule is CSSMediaRule =>
+        rule instanceof CSSMediaRule && rule.conditionText === '(max-width: 640px)'
+      );
+      const mobileRules = Array.from(mobile?.cssRules ?? []) as CSSStyleRule[];
+      expect(mobileRules.some((rule) =>
+        rule.style.getPropertyValue('min-height') === '44px' && action.matches(rule.selectorText)
+      )).toBe(true);
+      expect(mobileRules.some((rule) =>
+        rule.style.display === 'none' &&
+        [action, ...action.querySelectorAll('*')].some((element) => element.matches(rule.selectorText))
+      )).toBe(false);
+    });
   });
 });

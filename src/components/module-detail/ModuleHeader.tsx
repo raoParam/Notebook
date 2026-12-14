@@ -4,12 +4,13 @@ import React from 'react';
 import Link from 'next/link';
 import type { Module } from '@/types/workspace';
 import { Button } from '@/components/ui/Button';
-import { ArrowBackIcon, PlusIcon } from './icons';
+import { ArrowBackIcon, PlusIcon, SettingsIcon } from './icons';
 
 export interface ModuleHeaderProps {
   module: Module;
   notebookCount: number;
   onNewNotebook: () => void;
+  onOpenSettings?: () => void;
   isCreating?: boolean;
 }
 
@@ -17,6 +18,7 @@ export function ModuleHeader({
   module,
   notebookCount,
   onNewNotebook,
+  onOpenSettings,
   isCreating = false,
 }: ModuleHeaderProps) {
   // Muted earthy fallback if module has no color
@@ -37,7 +39,7 @@ export function ModuleHeader({
       <div>
         <Link
           href="/modules"
-          className="nb-focus-ring"
+          className="nb-focus-ring nb-touch-target"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -45,8 +47,8 @@ export function ModuleHeader({
             fontSize: 'var(--font-size-sm, 13.5px)',
             color: 'var(--ink-soft)',
             textDecoration: 'none',
-            padding: '4px 8px',
-            marginLeft: -8,
+            padding: '6px 10px',
+            marginLeft: -10,
             borderRadius: 'var(--radius-sm)',
             transition: 'color 0.15s ease, background-color 0.15s ease',
           }}
@@ -74,9 +76,9 @@ export function ModuleHeader({
           gap: 16,
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 260 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '1 1 220px', minWidth: 0 }}>
           {/* Title row with badge */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <span
               style={{
                 width: 14,
@@ -133,14 +135,29 @@ export function ModuleHeader({
           )}
         </div>
 
-        {/* Action Button */}
-        <div style={{ flexShrink: 0 }}>
+        {/* Action Buttons */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
+          {onOpenSettings && (
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={onOpenSettings}
+              leftIcon={<SettingsIcon size={15} />}
+              title="Settings & Themes"
+              aria-label="Settings & Themes"
+              className="nb-touch-target"
+            >
+              Settings
+            </Button>
+          )}
+
           <Button
             variant="primary"
             size="md"
             onClick={onNewNotebook}
             isLoading={isCreating}
             leftIcon={<PlusIcon size={15} />}
+            className="nb-touch-target"
           >
             New Notebook
           </Button>

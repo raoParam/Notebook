@@ -11,12 +11,15 @@ import {
   getNotebooksByModule,
   getNotebookSlug,
   moveNotebookToModule,
+  pinNotebook,
   recordModuleOpen,
   renameNotebook,
 } from '@/lib/workspace';
 import { SearchInput } from '@/components/ui/SearchInput';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FocusStyles } from '@/components/ui/focus-styles';
+import { SettingsModal } from '@/components/SettingsModal';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
   CreateNotebookDialog,
   DeleteNotebookDialog,
@@ -45,6 +48,10 @@ export default function ModuleDetailPage({ params }: PageProps) {
   const [notebooks, setNotebooks] = useState<Notebook[]>([]);
   const [allModules, setAllModules] = useState<Module[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreatingNotebook, setIsCreatingNotebook] = useState(false);
+  const [openingNotebookId, setOpeningNotebookId] = useState<string | null>(null);
+  const showSkeleton = useDelayedLoading(isLoading, 120);
+  const showOpeningFeedback = useDelayedLoading(Boolean(openingNotebookId), 120);
 
   // Filter & Sort State
   const [searchQuery, setSearchQuery] = useState('');
@@ -55,6 +62,15 @@ export default function ModuleDetailPage({ params }: PageProps) {
   const [renamingNotebook, setRenamingNotebook] = useState<Notebook | null>(null);
   const [movingNotebook, setMovingNotebook] = useState<Notebook | null>(null);
   const [deletingNotebook, setDeletingNotebook] = useState<Notebook | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [autoSyncEnabled, setAutoSyncEnabled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return localStorage.getItem('nb-auto-sync-enabled') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   // Load Module and its Notebooks
   useEffect(() => {
@@ -104,6 +120,7 @@ export default function ModuleDetailPage({ params }: PageProps) {
 
   // Actions
   const handleOpenNotebook = (notebookId: string) => {
+    setOpeningNotebookId(notebookId);
     const modSlug = module?.slug || module?.id || decodedSlug;
     const nb = notebooks.find((n) => n.id === notebookId);
     const nbSlug = nb ? getNotebookSlug(nb) : notebookId;
@@ -111,13 +128,18 @@ export default function ModuleDetailPage({ params }: PageProps) {
   };
 
   const handleCreateNotebook = async (title: string) => {
-    if (!module) return;
-    const newNote = await createNotebookInModule(module.id, {
-      title: title.trim(),
-    });
-    const modSlug = module.slug || module.id || decodedSlug;
-    const nbSlug = getNotebookSlug(newNote);
-    router.push(`/${modSlug}/${nbSlug}`);
+    if (!module || isCreatingNotebook) return;
+    setIsCreatingNotebook(true);
+    try {
+      const newNote = await createNotebookInModule(module.id, {
+        title: title.trim(),
+      });
+      const modSlug = module.slug || module.id || decodedSlug;
+      const nbSlug = getNotebookSlug(newNote);
+      router.push(`/${modSlug}/${nbSlug}`);
+    } finally {
+      setIsCreatingNotebook(false);
+    }
   };
 
   const handleSaveRename = async (notebookId: string, newTitle: string) => {
@@ -135,6 +157,12 @@ export default function ModuleDetailPage({ params }: PageProps) {
   const handleDeleteNotebook = async (notebookId: string) => {
     if (!module) return;
     await deleteNotebook(notebookId);
+    await refreshNotebooks(module.id);
+  };
+
+  const handleTogglePin = async (notebook: Notebook) => {
+    if (!module) return;
+    await pinNotebook(notebook.id, !notebook.isPinned);
     await refreshNotebooks(module.id);
   };
 
@@ -173,66 +201,37 @@ export default function ModuleDetailPage({ params }: PageProps) {
     });
   }, [notebooks, searchQuery, sortMode]);
 
-  // Loading skeleton state
+  // Loading State (Skeleton with anti-flash delay)
   if (isLoading) {
     return (
       <main
+        className="nb-page-container"
         style={{
           minHeight: '100vh',
           background: 'var(--bg-app)',
-          padding: '40px 24px',
           boxSizing: 'border-box',
         }}
       >
-        <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-          <div
-            style={{
-              height: 20,
-              width: 100,
-              background: 'var(--hover)',
-              borderRadius: 'var(--radius-sm)',
-              marginBottom: 20,
-            }}
-          />
-          <div
-            style={{
-              height: 36,
-              width: 240,
-              background: 'var(--hover)',
-              borderRadius: 'var(--radius-control)',
-              marginBottom: 12,
-            }}
-          />
-          <div
-            style={{
-              height: 16,
-              width: 380,
-              background: 'var(--hover)',
-              borderRadius: 'var(--radius-sm)',
-              marginBottom: 40,
-            }}
-          />
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-              gap: 16,
-            }}
-          >
-            {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                style={{
-                  height: 160,
-                  background: 'var(--bg-paper)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--radius)',
-                  opacity: 0.6,
-                }}
-              />
-            ))}
+        {showSkeleton && (
+          <div role="status" aria-busy="true" aria-label="Loading module" style={{ maxWidth: 1100, margin: '0 auto' }}>
+            <div className="nb-skeleton" style={{ height: 20, width: 'min(100px, 40%)', marginBottom: 20 }} />
+            <div className="nb-skeleton" style={{ height: 36, width: 'min(240px, 75%)', borderRadius: 'var(--radius-control)', marginBottom: 12 }} />
+            <div className="nb-skeleton" style={{ height: 16, width: 'min(380px, 100%)', marginBottom: 40 }} />
+            <div className="nb-grid-cards">
+              {[1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="nb-skeleton"
+                  style={{
+                    height: 160,
+                    border: '1px solid var(--border)',
+                    borderRadius: 'var(--radius)',
+                  }}
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </main>
     );
   }
@@ -269,37 +268,35 @@ export default function ModuleDetailPage({ params }: PageProps) {
 
   return (
     <main
+      className="nb-page-container"
       style={{
         minHeight: '100vh',
         background: 'var(--bg-app)',
         color: 'var(--ink)',
-        padding: '32px 24px 64px',
         boxSizing: 'border-box',
         overflowY: 'auto',
       }}
     >
       <FocusStyles />
-      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+      <div className="nb-page-enter" style={{ maxWidth: 1100, margin: '0 auto' }}>
         {/* Module Header Banner */}
         <ModuleHeader
           module={module}
           notebookCount={notebooks.length}
+          isCreating={isCreatingNotebook}
           onNewNotebook={() => setIsCreateOpen(true)}
+          onOpenSettings={() => setIsSettingsOpen(true)}
         />
 
         {/* Search & Sort Controls Toolbar */}
         <div
+          className="nb-toolbar-row"
           style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 12,
             marginBottom: 24,
           }}
         >
           {/* Search bar */}
-          <div style={{ flex: '1 1 260px', maxWidth: 400 }}>
+          <div className="nb-toolbar-search">
             <SearchInput
               placeholder="Search notebooks in this module…"
               value={searchQuery}
@@ -309,7 +306,7 @@ export default function ModuleDetailPage({ params }: PageProps) {
           </div>
 
           {/* Sort selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="nb-toolbar-sort">
             <label
               htmlFor="sort-mode-select"
               style={{
@@ -352,7 +349,7 @@ export default function ModuleDetailPage({ params }: PageProps) {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))',
               gap: 18,
             }}
           >
@@ -360,9 +357,11 @@ export default function ModuleDetailPage({ params }: PageProps) {
               <NotebookCard
                 key={notebook.id}
                 notebook={notebook}
+                isOpening={showOpeningFeedback && openingNotebookId === notebook.id}
                 onOpen={handleOpenNotebook}
                 onRename={(note) => setRenamingNotebook(note)}
                 onMove={(note) => setMovingNotebook(note)}
+                onTogglePin={handleTogglePin}
                 onDelete={(note) => setDeletingNotebook(note)}
               />
             ))}
@@ -443,6 +442,19 @@ export default function ModuleDetailPage({ params }: PageProps) {
         onClose={() => setDeletingNotebook(null)}
         onConfirm={handleDeleteNotebook}
       />
+
+      {isSettingsOpen && (
+        <SettingsModal
+          onClose={() => setIsSettingsOpen(false)}
+          autoSyncEnabled={autoSyncEnabled}
+          onToggleAutoSync={(enabled) => {
+            setAutoSyncEnabled(enabled);
+            try {
+              localStorage.setItem('nb-auto-sync-enabled', enabled ? 'true' : 'false');
+            } catch {}
+          }}
+        />
+      )}
     </main>
   );
 }

@@ -1,9 +1,14 @@
 import type { ThemeColors } from '@/components/ThemeProvider';
+import type { Pairing } from '@/lib/db';
 
 export interface SettingsModalProps {
   onClose: () => void;
   autoSyncEnabled?: boolean;
   onToggleAutoSync?: (enabled: boolean) => void;
+  pairings?: Pairing[];
+  connectedPeerIds?: string[];
+  onAddPairing?: (id: string, label: string) => Promise<unknown>;
+  onRemovePairing?: (id: string) => Promise<void>;
 }
 
 export type SettingsTab = 'appearance' | 'sync';

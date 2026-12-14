@@ -91,8 +91,12 @@ export function PairDevice({
   }
 
   return (
-    <div style={overlayStyle} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div style={panelStyle} className="animate-fade-in">
+    <div
+      style={overlayStyle}
+      className="pair-device-overlay"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div style={panelStyle} className="pair-device-panel animate-fade-in">
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
           <h2 style={{ fontFamily: 'var(--serif-font)', fontSize: 18, fontWeight: 600, color: 'var(--accent)' }}>
@@ -278,6 +282,18 @@ export function PairDevice({
             </div>
           </div>
         )}
+
+        <style>{`
+          @media (max-width: 480px) {
+            .pair-device-overlay {
+              padding: 10px !important;
+            }
+            .pair-device-panel {
+              padding: 16px 14px 16px !important;
+              max-width: 100% !important;
+            }
+          }
+        `}</style>
       </div>
     </div>
   );

@@ -141,7 +141,7 @@ function applyColorsToDOM(colors: ThemeColors, isDark: boolean, isBuiltIn: boole
       }
     });
     // Set contrast text for primary button
-    root.style.setProperty('--color-action-primary-text', isDark ? '#191B18' : '#FFFFFF');
+    root.style.setProperty('--color-action-primary-text', '#FFFFFF');
   }
 
   root.classList.toggle('dark', isDark);

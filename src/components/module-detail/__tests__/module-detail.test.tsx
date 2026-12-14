@@ -106,6 +106,7 @@ describe('Module Detail Components & Helpers', () => {
           onOpen={vi.fn()}
           onRename={vi.fn()}
           onMove={vi.fn()}
+          onTogglePin={vi.fn()}
           onDelete={vi.fn()}
         />
       );
@@ -116,7 +117,7 @@ describe('Module Detail Components & Helpers', () => {
       expect(container.textContent).toContain('Updated');
     });
 
-    it('triggers onOpen when clicked or on Enter key', async () => {
+    it('opens the notebook from its own button', async () => {
       const onOpen = vi.fn();
       const container = await renderElement(
         <NotebookCard
@@ -124,11 +125,12 @@ describe('Module Detail Components & Helpers', () => {
           onOpen={onOpen}
           onRename={vi.fn()}
           onMove={vi.fn()}
+          onTogglePin={vi.fn()}
           onDelete={vi.fn()}
         />
       );
 
-      const card = container.querySelector('[role="button"]') as HTMLElement;
+      const card = container.querySelector<HTMLButtonElement>('button[aria-label="Open notebook Design Specifications"]')!;
       expect(card).not.toBeNull();
 
       await act(async () => {
@@ -136,10 +138,71 @@ describe('Module Detail Components & Helpers', () => {
       });
       expect(onOpen).toHaveBeenCalledWith('test-note-1');
 
+      expect(onOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([false, true])('dispatches menu actions without opening the notebook (pinned: %s)', async (isPinned) => {
+      const notebook = { ...mockNote, isPinned };
+      const handlers = {
+        onOpen: vi.fn(),
+        onRename: vi.fn(),
+        onMove: vi.fn(),
+        onTogglePin: vi.fn(),
+        onDelete: vi.fn(),
+      };
+      const container = await renderElement(<NotebookCard notebook={notebook} {...handlers} />);
+      const trigger = container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+
+      for (const [label, callback] of [
+        ['Rename', handlers.onRename],
+        ['Move to module…', handlers.onMove],
+        [isPinned ? 'Unpin notebook' : 'Pin notebook', handlers.onTogglePin],
+        ['Delete notebook', handlers.onDelete],
+      ] as const) {
+        await act(async () => trigger.click());
+        expect(trigger.getAttribute('aria-expanded')).toBe('true');
+        const action = [...container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+          .find((item) => item.textContent === label);
+        expect(action).toBeDefined();
+        await act(async () => action!.click());
+        expect(callback).toHaveBeenCalledExactlyOnceWith(notebook);
+        expect(container.querySelector('[role="menu"]')).toBeNull();
+      }
+
+      expect(handlers.onOpen).not.toHaveBeenCalled();
+    });
+
+    it('moves keyboard focus through menu items and restores it on Escape', async () => {
+      const onOpen = vi.fn();
+      const container = await renderElement(
+        <NotebookCard
+          notebook={mockNote}
+          onOpen={onOpen}
+          onRename={vi.fn()}
+          onMove={vi.fn()}
+          onTogglePin={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      );
+      const trigger = container.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
       await act(async () => {
-        card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        trigger.focus();
+        trigger.click();
       });
-      expect(onOpen).toHaveBeenCalledTimes(2);
+
+      const press = (key: string) => act(async () => {
+        document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      });
+      await press('ArrowDown');
+      expect(document.activeElement?.textContent).toBe('Rename');
+      await press('ArrowDown');
+      expect(document.activeElement?.textContent).toBe('Move to module…');
+      await press('End');
+      expect(document.activeElement?.textContent).toBe('Delete notebook');
+      await press('Escape');
+      expect(container.querySelector('[role="menu"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(onOpen).not.toHaveBeenCalled();
     });
   });
 

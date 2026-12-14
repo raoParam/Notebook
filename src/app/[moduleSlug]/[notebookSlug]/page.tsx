@@ -1,7 +1,7 @@
 'use client';
 
-import React, { use, useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { db, DEFAULT_MODULE_ID, type Note } from '@/lib/db';
 import type { Module, Notebook } from '@/types/workspace';
 import {
@@ -16,14 +16,9 @@ import { useSync } from '@/hooks/useSync';
 import { EditorHeader } from '@/components/editor/EditorHeader';
 import { EditorSidebar } from '@/components/editor/EditorSidebar';
 import { Editor } from '@/components/Editor';
-import { SettingsModal } from '@/components/SettingsModal';
-import { PairDevice } from '@/components/PairDevice';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { renderSafeMarkdown, resolveSafeAttachments } from '@/lib/markdown';
-
-interface NestedEditorPageProps {
-  params: Promise<{ moduleSlug: string; notebookSlug: string }>;
-}
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 function escHtml(s: string): string {
   const d = document.createElement('div');
@@ -35,27 +30,29 @@ function safeFileName(name: string): string {
   return (name || 'Untitled').replace(/[\\/:*?"<>|]/g, '-').trim() || 'Untitled';
 }
 
-export default function NestedEditorPage({ params }: NestedEditorPageProps) {
+export default function NestedEditorPage() {
   const router = useRouter();
-  const resolvedParams = use(params);
-  const rawModuleSlug = resolvedParams?.moduleSlug || '';
-  const rawNotebookSlug = resolvedParams?.notebookSlug || '';
+  const pathname = usePathname();
+  const [, rawModuleSlug = '', rawNotebookSlug = ''] = pathname.split('/');
   const moduleSlug = decodeURIComponent(rawModuleSlug);
   const notebookSlug = decodeURIComponent(rawNotebookSlug);
+  const loadedRoute = useRef<{ pathname: string; notebookId: string; title: string } | null>(null);
 
   // Core Data State
   const [module, setModule] = useState<Module | null>(null);
   const [notebook, setNotebook] = useState<Notebook | null>(null);
   const [notebooksInModule, setNotebooksInModule] = useState<Notebook[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSwitching, setIsSwitching] = useState(false);
+  const [isCreatingNotebook, setIsCreatingNotebook] = useState(false);
   const [isNotFound, setIsNotFound] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | undefined>(undefined);
+  const showInitialSkeleton = useDelayedLoading(isLoading, 120);
+  const showSwitchingIndicator = useDelayedLoading(isSwitching, 120);
 
   // Layout & Navigation State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [showPairDevice, setShowPairDevice] = useState(false);
 
   // Reload callback for sync
   const handleSyncReload = useCallback(async () => {
@@ -71,15 +68,9 @@ export default function NestedEditorPage({ params }: NestedEditorPageProps) {
   }, [module, notebook]);
 
   const {
-    pairings,
-    connectedPeers,
-    autoSyncEnabled,
-    setAutoSyncEnabled,
     notifyLocalNoteChange,
     propagateDeletion,
     getConnectedPeers,
-    addPairing,
-    removePairing,
   } = useSync(handleSyncReload);
 
   // Detect mobile viewport and setup resize listener
@@ -101,11 +92,19 @@ export default function NestedEditorPage({ params }: NestedEditorPageProps) {
 
   // Load Module, Notebook, and Siblings
   useEffect(() => {
+    if (loadedRoute.current?.pathname === pathname) return;
+
+    const hasLoadedBefore = loadedRoute.current !== null;
+    if (hasLoadedBefore) {
+      setIsSwitching(true);
+    }
+
     let cancelled = false;
     void (async () => {
       if (!moduleSlug || !notebookSlug) {
         setIsNotFound(true);
         setIsLoading(false);
+        setIsSwitching(false);
         return;
       }
 
@@ -119,10 +118,12 @@ export default function NestedEditorPage({ params }: NestedEditorPageProps) {
         if (cancelled) return;
 
         if (!foundNotebook) {
+          loadedRoute.current = null;
           setIsNotFound(true);
           return;
         }
 
+        loadedRoute.current = { pathname, notebookId: foundNotebook.id, title: foundNotebook.title };
         setNotebook(foundNotebook);
         setLastSavedAt(foundNotebook.updatedAt);
         try {
@@ -152,14 +153,17 @@ export default function NestedEditorPage({ params }: NestedEditorPageProps) {
         console.error('Failed to load notebook data:', err);
         if (!cancelled) setIsNotFound(true);
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          setIsSwitching(false);
+        }
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [moduleSlug, notebookSlug]);
+  }, [moduleSlug, notebookSlug, pathname]);
 
   // Handle Note Content or Title Updates
   const handleUpdate = useCallback(
@@ -172,13 +176,27 @@ export default function NestedEditorPage({ params }: NestedEditorPageProps) {
 
       void updateNoteSafely(id, patch, db).then((result) => {
         if (result.status === 'saved') {
-          setNotebook(result.note);
-          setLastSavedAt(result.note.updatedAt);
           notifyLocalNoteChange();
+
+          const route = loadedRoute.current;
+          const { pathname, search, hash } = window.location;
+          if (route?.notebookId === id && route.pathname === pathname) {
+            if (route.title !== result.note.title) {
+              const canonicalPath = `/${pathname.split('/')[1]}/${encodeURIComponent(getNotebookSlug(result.note))}`;
+              if (canonicalPath !== pathname) {
+                route.pathname = canonicalPath;
+                // Next.js integrates this replacement with its router while keeping the editor mounted.
+                window.history.replaceState(null, '', `${canonicalPath}${search}${hash}`);
+              }
+              route.title = result.note.title;
+            }
+            setNotebook(result.note);
+            setLastSavedAt(result.note.updatedAt);
+          }
 
           // Update notebook in sibling list so sidebar displays updated title and timestamp
           setNotebooksInModule((prev) =>
-            prev.map((n) => (n.id === id ? { ...n, ...patch, updatedAt: result.note.updatedAt } : n))
+            prev.map((n) => (n.id === id ? result.note : n))
           );
         }
       });
@@ -199,15 +217,21 @@ export default function NestedEditorPage({ params }: NestedEditorPageProps) {
 
   // Handle New Notebook Creation
   const handleCreateNotebook = useCallback(async () => {
-    const targetModuleId = module?.id || DEFAULT_MODULE_ID;
-    const newNote = await createNotebookInModule(targetModuleId, { title: '' });
-    notifyLocalNoteChange();
+    if (isCreatingNotebook) return;
+    setIsCreatingNotebook(true);
+    try {
+      const targetModuleId = module?.id || DEFAULT_MODULE_ID;
+      const newNote = await createNotebookInModule(targetModuleId, { title: '' });
+      notifyLocalNoteChange();
 
-    const targetModSlug = module?.slug || module?.id || 'general';
-    const targetNbSlug = getNotebookSlug(newNote);
-    router.push(`/${targetModSlug}/${targetNbSlug}`);
-    if (isMobile) setIsSidebarOpen(false);
-  }, [module, isMobile, notifyLocalNoteChange, router]);
+      const targetModSlug = module?.slug || module?.id || 'general';
+      const targetNbSlug = getNotebookSlug(newNote);
+      router.push(`/${targetModSlug}/${targetNbSlug}`);
+      if (isMobile) setIsSidebarOpen(false);
+    } finally {
+      setIsCreatingNotebook(false);
+    }
+  }, [isCreatingNotebook, module, isMobile, notifyLocalNoteChange, router]);
 
   // Handle Notebook Deletion
   const handleDeleteNotebook = useCallback(
@@ -349,38 +373,42 @@ export default function NestedEditorPage({ params }: NestedEditorPageProps) {
     URL.revokeObjectURL(url);
   }, [notebook]);
 
-  // Loading View
+  // Loading View (Anti-flash editor-shaped skeleton)
   if (isLoading) {
     return (
       <div
         style={{
           display: 'flex',
+          flexDirection: 'column',
           height: '100vh',
-          alignItems: 'center',
-          justifyContent: 'center',
           background: 'var(--bg-app)',
         }}
       >
-        <div style={{ textAlign: 'center' }}>
-          <svg
-            className="animate-spin-slow"
-            style={{
-              margin: '0 auto 12px',
-              display: 'block',
-              color: 'var(--accent)',
-            }}
-            width="28"
-            height="28"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          >
-            <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-          </svg>
-          <p style={{ color: 'var(--ink-muted)', fontSize: 14 }}>Loading notebook…</p>
-        </div>
+        {showInitialSkeleton && (
+          <div role="status" aria-busy="true" aria-label="Loading notebook" style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+            <div
+              style={{
+                height: 'var(--header-height, 56px)',
+                borderBottom: '1px solid var(--border)',
+                background: 'var(--bg-app)',
+                padding: '0 16px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+              }}
+            >
+              <div className="nb-skeleton" style={{ width: 28, height: 28 }} />
+              <div className="nb-skeleton" style={{ width: 'min(220px, 55%)', height: 18 }} />
+            </div>
+            <div style={{ padding: '18px 20px', flex: 1, background: 'var(--bg-paper)' }}>
+              <div className="nb-skeleton" style={{ width: 'min(340px, 85%)', height: 32, marginBottom: 16 }} />
+              <div className="nb-skeleton" style={{ width: '100%', height: 34, marginBottom: 20 }} />
+              <div className="nb-skeleton" style={{ width: '92%', height: 16, marginBottom: 10 }} />
+              <div className="nb-skeleton" style={{ width: '78%', height: 16, marginBottom: 10 }} />
+              <div className="nb-skeleton" style={{ width: '85%', height: 16 }} />
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -434,6 +462,7 @@ export default function NestedEditorPage({ params }: NestedEditorPageProps) {
         onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
         onExportPdf={handleExportPdf}
         onExportMd={handleExportMd}
+        onImportMd={handleImportNote}
         lastSavedAt={lastSavedAt}
       />
 
@@ -454,15 +483,17 @@ export default function NestedEditorPage({ params }: NestedEditorPageProps) {
           activeNotebookId={notebook.id}
           isOpen={isSidebarOpen}
           isMobile={isMobile}
+          isCreatingNotebook={isCreatingNotebook}
           onClose={() => setIsSidebarOpen(false)}
           onSelectNotebook={handleSelectNotebook}
           onCreateNotebook={handleCreateNotebook}
           onDeleteNotebook={handleDeleteNotebook}
-          onOpenSettings={() => setShowSettings(true)}
+          onImportMd={handleImportNote}
         />
 
         {/* Editor Workspace */}
         <main
+          className="nb-page-enter"
           style={{
             flex: 1,
             minWidth: 0,
@@ -473,6 +504,23 @@ export default function NestedEditorPage({ params }: NestedEditorPageProps) {
             background: 'var(--bg-paper)',
           }}
         >
+          {showSwitchingIndicator && (
+            <div
+              role="status"
+              aria-live="polite"
+              aria-label="Switching notebook"
+              className="nb-switching-bar"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 2,
+                background: 'var(--accent)',
+                zIndex: 30,
+              }}
+            />
+          )}
           <Editor
             note={notebook}
             onUpdate={handleUpdate}
@@ -482,26 +530,6 @@ export default function NestedEditorPage({ params }: NestedEditorPageProps) {
           />
         </main>
       </div>
-
-      {/* 3. Settings Modal */}
-      {showSettings && (
-        <SettingsModal
-          onClose={() => setShowSettings(false)}
-          autoSyncEnabled={autoSyncEnabled}
-          onToggleAutoSync={setAutoSyncEnabled}
-        />
-      )}
-
-      {/* 4. Pair Device Modal */}
-      {showPairDevice && (
-        <PairDevice
-          pairings={pairings}
-          connectedPeerIds={connectedPeers.map((p) => p.peerId)}
-          onAddPairing={addPairing}
-          onRemovePairing={removePairing}
-          onClose={() => setShowPairDevice(false)}
-        />
-      )}
     </div>
   );
 }

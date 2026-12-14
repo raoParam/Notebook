@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { FocusStyles } from './focus-styles';
 import { IconButton } from './IconButton';
@@ -40,11 +40,25 @@ export function Dialog({
   style,
 }: DialogProps) {
   const mounted = useSyncExternalStore(subscribeToClient, () => true, () => false);
+  const [rendered, setRendered] = useState(isOpen);
+  if (isOpen && !rendered) {
+    setRendered(true);
+  }
+  const isClosing = rendered && !isOpen;
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousActiveElementRef = useRef<HTMLElement | null>(null);
   const idPrefix = useId();
   const titleId = `dialog-title-${idPrefix}`;
   const descId = `dialog-desc-${idPrefix}`;
+
+  useEffect(() => {
+    if (isOpen) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const timer = setTimeout(() => setRendered(false), prefersReduced ? 0 : 140);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
 
   // Trap focus and restore focus on open/close
   useEffect(() => {
@@ -118,13 +132,14 @@ export function Dialog({
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isOpen, closeOnEsc, onClose]);
 
-  if (!mounted || !isOpen) return null;
+  if (!mounted || !rendered) return null;
 
   const content = (
     <>
       <FocusStyles />
       <div
         role="presentation"
+        className="nb-dialog-backdrop"
         onClick={(e) => {
           if (e.target === e.currentTarget && closeOnBackdropClick) {
             onClose();
@@ -141,7 +156,10 @@ export function Dialog({
           alignItems: 'center',
           justifyContent: 'center',
           padding: '16px',
-          animation: 'nbFadeIn 0.15s ease-out forwards',
+          pointerEvents: isClosing ? 'none' : 'auto',
+          animation: isClosing
+            ? 'nbFadeOut var(--motion-fast, 120ms) var(--ease-out, ease-out) forwards'
+            : 'nbFadeIn var(--motion-base, 150ms) var(--ease-out, ease-out) forwards',
         }}
       >
         <div
@@ -156,7 +174,7 @@ export function Dialog({
             position: 'relative',
             width: '100%',
             maxWidth: typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth,
-            maxHeight: 'calc(100vh - 48px)',
+            maxHeight: 'calc(100dvh - 32px)',
             background: 'var(--bg-paper)',
             border: '1px solid var(--border)',
             borderRadius: 'var(--radius-panel)',
@@ -164,7 +182,9 @@ export function Dialog({
             display: 'flex',
             flexDirection: 'column',
             outline: 'none',
-            animation: 'nbModalEnter 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+            animation: isClosing
+              ? 'nbModalExit var(--motion-fast, 120ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards'
+              : 'nbModalEnter var(--motion-base, 180ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards',
             boxSizing: 'border-box',
             ...style,
           }}
@@ -172,6 +192,7 @@ export function Dialog({
           {/* Header */}
           {(title || showCloseButton) && (
             <div
+              className="nb-dialog-header"
               style={{
                 display: 'flex',
                 alignItems: 'flex-start',
@@ -219,6 +240,7 @@ export function Dialog({
                   size="sm"
                   variant="ghost"
                   onClick={onClose}
+                  className="nb-touch-target"
                   style={{
                     color: 'var(--ink-muted)',
                     marginTop: -2,
@@ -233,6 +255,7 @@ export function Dialog({
 
           {/* Body */}
           <div
+            className="nb-dialog-body"
             style={{
               padding: '20px 22px',
               overflowY: 'auto',
@@ -249,6 +272,7 @@ export function Dialog({
           {/* Footer */}
           {footer && (
             <div
+              className="nb-dialog-footer"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -264,6 +288,27 @@ export function Dialog({
               {footer}
             </div>
           )}
+
+          <style>{`
+            @media (max-width: 480px) {
+              .nb-dialog-backdrop {
+                padding: 10px !important;
+              }
+              .nb-dialog-panel {
+                max-width: 100% !important;
+                border-radius: var(--radius) !important;
+              }
+              .nb-dialog-header {
+                padding: 14px 16px 12px !important;
+              }
+              .nb-dialog-body {
+                padding: 14px 16px !important;
+              }
+              .nb-dialog-footer {
+                padding: 12px 16px !important;
+              }
+            }
+          `}</style>
         </div>
       </div>
     </>

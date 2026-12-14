@@ -1,6 +1,7 @@
 import { db } from './db';
 import { computeContentHash } from './hash';
 import { deleteNoteWithTombstone } from './tombstones';
+import { disambiguateSlug, getAvailableNotebookSlug, getNotebookSlug, slugify } from './slugs';
 import type {
   CreateModuleInput,
   Module,
@@ -13,15 +14,7 @@ import {
   DEFAULT_MODULE_SLUG,
 } from '@/types/workspace';
 
-export function slugify(text: string): string {
-  if (!text) return 'module';
-  const slug = text
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return slug || 'module';
-}
+export { getNotebookSlug, slugify } from './slugs';
 
 /**
  * Ensures that the default General module exists in the database.
@@ -71,13 +64,11 @@ export async function createModule(input: CreateModuleInput): Promise<Module> {
   const now = new Date().toISOString();
 
   // Generate unique slug
-  let candidateSlug = input.slug?.trim() ? slugify(input.slug) : slugify(trimmedName);
+  const baseSlug = input.slug?.trim() ? slugify(input.slug) : slugify(trimmedName);
   const existingModules = await db.modules.toArray();
-  let disambiguator = 1;
-  const originalSlug = candidateSlug;
-  while (existingModules.some((m) => m.slug === candidateSlug && m.id !== id)) {
-    candidateSlug = `${originalSlug}-${disambiguator++}`;
-  }
+  const candidateSlug = disambiguateSlug(baseSlug, (slug) =>
+    existingModules.some((m) => m.slug === slug && m.id !== id)
+  );
 
   let order = input.order;
   if (order === undefined || typeof order !== 'number' || !Number.isFinite(order)) {
@@ -194,11 +185,9 @@ export async function updateModule(
       const targetSlug = updates.slug?.trim() ? slugify(updates.slug) : updates.name ? slugify(updates.name) : existing.slug;
       if (targetSlug && targetSlug !== existing.slug) {
         const others = await db.modules.toArray();
-        let disambiguator = 1;
-        newSlug = targetSlug;
-        while (others.some((m) => m.id !== id && m.slug === newSlug)) {
-          newSlug = `${targetSlug}-${disambiguator++}`;
-        }
+        newSlug = disambiguateSlug(targetSlug, (slug) =>
+          others.some((m) => m.id !== id && m.slug === slug)
+        );
       }
     }
 
@@ -347,15 +336,6 @@ export async function getNotebooksByModule(
 }
 
 /**
- * Derives a human-readable URL slug for a notebook.
- */
-export function getNotebookSlug(notebook: Notebook): string {
-  if (notebook.slug?.trim()) return slugify(notebook.slug);
-  if (notebook.title?.trim()) return slugify(notebook.title);
-  return notebook.id;
-}
-
-/**
  * Retrieves a notebook by either its ID or slug within a module.
  * Internal IDs remain the primary source of truth.
  */
@@ -372,24 +352,14 @@ export async function getNotebookBySlugOrId(
 
   // 2. Lookup in module by slug or slugified title
   const notesInModule = await getNotebooksByModule(moduleId, true);
-  const bySlug = notesInModule.find(
-    (n) =>
-      n.id === identifier ||
-      n.slug?.toLowerCase() === clean ||
-      slugify(n.title) === clean
-  );
+  const matchSlug = (n: Notebook) => getNotebookSlug(n).toLowerCase() === clean;
+  const matchTitle = (n: Notebook) => slugify(n.title) === clean;
+  const bySlug = notesInModule.find(matchSlug) ?? notesInModule.find(matchTitle);
   if (bySlug) return bySlug;
 
   // 3. Fallback across all notes in database
   const allNotes = await db.notes.toArray();
-  return (
-    allNotes.find(
-      (n) =>
-        n.id === identifier ||
-        n.slug?.toLowerCase() === clean ||
-        slugify(n.title) === clean
-    ) || undefined
-  );
+  return allNotes.find(matchSlug) ?? allNotes.find(matchTitle);
 }
 
 /**
@@ -452,7 +422,10 @@ export async function createNotebookInModule(
     isPinned: false,
   };
 
-  await db.notes.add(notebook);
+  await db.transaction('rw', db.notes, async () => {
+    notebook.slug = await getAvailableNotebookSlug(db.notes, notebook, title);
+    await db.notes.add(notebook);
+  });
   return notebook;
 }
 
@@ -467,7 +440,11 @@ export async function renameNotebook(
   return await db.transaction('rw', db.notes, async () => {
     const notebook = await db.notes.get(notebookId);
     if (!notebook) throw new Error(`Notebook with id "${notebookId}" not found`);
-    notebook.title = title.trim();
+    const nextTitle = title.trim();
+    if (nextTitle !== notebook.title) {
+      notebook.slug = await getAvailableNotebookSlug(db.notes, notebook, nextTitle);
+    }
+    notebook.title = nextTitle;
     notebook.updatedAt = new Date().toISOString();
     await db.notes.put(notebook);
     return notebook;

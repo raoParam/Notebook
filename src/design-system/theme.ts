@@ -28,39 +28,39 @@ export interface CustomTheme {
 export type BuiltInThemeId = 'paper' | 'ink';
 
 /**
- * Paper palette (professional light) — exact values from tokens.css
+ * Paper palette (Warm Butter) — exact values from tokens.css
  */
 export const PAPER_COLORS: Readonly<ThemeColors> = Object.freeze({
-  bgApp: '#F6F4EF',
-  bgPaper: '#FFFFFF',
-  bgSidebar: '#EAE7DF',
-  ink: '#24241F',
-  inkSoft: '#5D5B53',
-  inkMuted: '#817D72',
-  accent: '#A65338',
-  accentSoft: '#C17A59',
-  gold: '#A58A55',
-  border: '#DAD6CC',
-  danger: '#A63D32',
-  hover: '#E9E5DC',
+  bgApp: '#FBF7E9',
+  bgPaper: '#FFFCF4',
+  bgSidebar: '#F0EBDD',
+  ink: '#29251F',
+  inkSoft: '#625B4E',
+  inkMuted: '#837B6D',
+  accent: '#B96F4D',
+  accentSoft: '#CE8665',
+  gold: '#B28F50',
+  border: '#DED6C4',
+  danger: '#B5382A',
+  hover: '#ECE5D5',
 });
 
 /**
- * Ink palette (professional dark) — exact values from tokens.css
+ * Ink palette (Neutral Near Black) — exact values from tokens.css
  */
 export const INK_COLORS: Readonly<ThemeColors> = Object.freeze({
-  bgApp: '#191B18',
-  bgPaper: '#22251F',
-  bgSidebar: '#30342D',
-  ink: '#F0EEE7',
-  inkSoft: '#C0BDB2',
-  inkMuted: '#969489',
-  accent: '#C17A59',
-  accentSoft: '#D39473',
-  gold: '#C0A36B',
-  border: '#41443B',
+  bgApp: '#101010',
+  bgPaper: '#191919',
+  bgSidebar: '#202020',
+  ink: '#F4F0E8',
+  inkSoft: '#B5AEA3',
+  inkMuted: '#7E776E',
+  accent: '#C47755',
+  accentSoft: '#D58E6E',
+  gold: '#C2A46D',
+  border: '#343434',
   danger: '#E08A7E',
-  hover: '#383B33',
+  hover: '#262626',
 });
 
 /**

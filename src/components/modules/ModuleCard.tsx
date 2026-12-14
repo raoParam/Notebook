@@ -20,6 +20,7 @@ export interface ModuleCardProps {
   module: Module;
   notebookCount?: number;
   variant?: 'standard' | 'compact';
+  isOpening?: boolean;
   onOpen: (module: Module) => void;
   onRename?: (module: Module) => void;
   onToggleArchive?: (module: Module) => void;
@@ -57,6 +58,7 @@ export function ModuleCard({
   module,
   notebookCount = 0,
   variant = 'standard',
+  isOpening = false,
   onOpen,
   onRename,
   onToggleArchive,
@@ -135,7 +137,7 @@ export function ModuleCard({
         onKeyDown={handleKeyDown}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        className={`nb-focus-ring ${className}`}
+        className={`nb-focus-ring nb-card-interactive ${className}`}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -146,10 +148,9 @@ export function ModuleCard({
           border: isHovered ? '1px solid var(--accent-soft)' : '1px solid var(--border)',
           boxShadow: isHovered ? 'var(--shadow-sm)' : 'none',
           cursor: 'pointer',
-          transition: 'all 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
           position: 'relative',
           userSelect: 'none',
-          minWidth: 200,
+          minWidth: 0,
           ...style,
         }}
         aria-label={`Open recent module ${module.name}`}
@@ -234,7 +235,8 @@ export function ModuleCard({
                   aria-label={`Actions for ${module.name}`}
                   size="sm"
                   variant="ghost"
-                  style={{ opacity: isHovered ? 1 : 0.6 }}
+                  className="nb-touch-target"
+                  style={{ opacity: isHovered ? 1 : 0.75 }}
                 >
                   <MoreVerticalIcon size={14} />
                 </IconButton>
@@ -256,7 +258,7 @@ export function ModuleCard({
       onKeyDown={handleKeyDown}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`nb-focus-ring ${className}`}
+      className={`nb-focus-ring nb-card-interactive ${className}`}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -267,14 +269,14 @@ export function ModuleCard({
         border: isHovered ? '1px solid var(--accent-soft)' : '1px solid var(--border)',
         boxShadow: isHovered ? 'var(--shadow)' : 'var(--shadow-sm)',
         cursor: 'pointer',
-        transition: 'transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease',
         transform: isHovered ? 'translateY(-2px)' : 'translateY(0)',
         position: 'relative',
         userSelect: 'none',
         minHeight: 160,
-        opacity: isArchived ? 0.75 : 1,
+        opacity: isOpening ? 0.65 : isArchived ? 0.75 : 1,
         ...style,
       }}
+      aria-busy={isOpening || undefined}
       aria-label={`Open module ${module.name}`}
     >
       {/* Top row: Color tab/folder icon, Name, Actions */}
@@ -372,9 +374,10 @@ export function ModuleCard({
                     aria-label={`Actions for ${module.name}`}
                     size="sm"
                     variant="ghost"
+                    className="nb-touch-target"
                     style={{
                       color: 'var(--ink-muted)',
-                      opacity: isHovered ? 1 : 0.7,
+                      opacity: isHovered ? 1 : 0.75,
                       transition: 'opacity 0.15s ease',
                     }}
                   >

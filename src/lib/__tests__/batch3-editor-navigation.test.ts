@@ -161,6 +161,24 @@ describe('Batch 3: Editor & Navigation Routing Architecture', () => {
     expect(res5.notebook).toBeUndefined();
   });
 
+  it('reserves distinct notebook URLs when renames collide with a legacy title', async () => {
+    const mod = await createModule({ name: 'Drafts' });
+    const legacy = await createNotebookInModule(mod.id, { title: 'Shared Title' });
+    await db.notes.update(legacy.id, { slug: undefined });
+    const first = await createNotebookInModule(mod.id, { title: 'Draft A' });
+    const second = await createNotebookInModule(mod.id, { title: 'Draft B' });
+
+    const renamed = await Promise.all([
+      renameNotebook(first.id, 'Shared Title'),
+      renameNotebook(second.id, 'Shared Title'),
+    ]);
+    expect(new Set(renamed.map(getNotebookSlug))).toEqual(new Set(['shared-title-1', 'shared-title-2']));
+    expect((await getNotebookBySlugOrId(mod.id, 'shared-title'))?.id).toBe(legacy.id);
+    for (const notebook of renamed) {
+      expect((await getNotebookBySlugOrId(mod.id, getNotebookSlug(notebook)))?.id).toBe(notebook.id);
+    }
+  });
+
   it('deleting a notebook creates a tombstone and removes it from active list', async () => {
     const mod = await createModule({ name: 'Testing' });
     const nb = await createNotebookInModule(mod.id, {

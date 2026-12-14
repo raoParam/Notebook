@@ -33,6 +33,7 @@ export function MarkdownPreview({ note }: MarkdownPreviewProps) {
         padding: '16px 24px 140px', // Extra bottom space for phone browser status bar
         background: 'var(--bg-paper)',
         color: 'var(--ink)',
+        boxSizing: 'border-box',
       }}
       dangerouslySetInnerHTML={{ __html: html || '<p style="color:var(--ink-muted);font-style:italic">Nothing to preview</p>' }}
     />

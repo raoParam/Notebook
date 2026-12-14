@@ -17,17 +17,21 @@ import { formatNotebookDate, stripMarkdown } from './utils';
 
 export interface NotebookCardProps {
   notebook: Notebook;
+  isOpening?: boolean;
   onOpen: (id: string) => void;
   onRename: (notebook: Notebook) => void;
   onMove: (notebook: Notebook) => void;
+  onTogglePin: (notebook: Notebook) => void;
   onDelete: (notebook: Notebook) => void;
 }
 
 export function NotebookCard({
   notebook,
+  isOpening = false,
   onOpen,
   onRename,
   onMove,
+  onTogglePin,
   onDelete,
 }: NotebookCardProps) {
   const [isHovered, setIsHovered] = useState(false);
@@ -51,6 +55,12 @@ export function NotebookCard({
       onClick: () => onMove(notebook),
     },
     {
+      id: 'pin',
+      label: notebook.isPinned ? 'Unpin notebook' : 'Pin notebook',
+      icon: <PinIcon size={14} />,
+      onClick: () => onTogglePin(notebook),
+    },
+    {
       id: 'delete',
       label: 'Delete notebook',
       danger: true,
@@ -61,19 +71,9 @@ export function NotebookCard({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-label={`Open notebook ${title}`}
-      onClick={() => onOpen(notebook.id)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onOpen(notebook.id);
-        }
-      }}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="nb-focus-ring"
+      className="notebook-card nb-card-interactive"
       style={{
         position: 'relative',
         display: 'flex',
@@ -88,13 +88,32 @@ export function NotebookCard({
         boxShadow: isHovered
           ? '0 4px 12px color-mix(in srgb, var(--ink) 8%, transparent)'
           : 'var(--shadow-sm)',
-        transition: 'transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease',
         transform: isHovered ? 'translateY(-2px)' : 'none',
+        opacity: isOpening ? 0.65 : 1,
         boxSizing: 'border-box',
-        overflow: 'hidden',
       }}
+      aria-busy={isOpening || undefined}
     >
       <FocusStyles />
+      <style>{`
+        .notebook-card:has(.notebook-card-actions button[aria-expanded="true"]) {
+          z-index: 2;
+        }
+      `}</style>
+      <button
+        type="button"
+        className="nb-focus-ring"
+        aria-label={`Open notebook ${title}`}
+        onClick={() => onOpen(notebook.id)}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          border: 0,
+          borderRadius: 'inherit',
+          background: 'transparent',
+          cursor: 'pointer',
+        }}
+      />
 
       {/* Top Header: Title, Pin Badge, Actions */}
       <div>
@@ -157,19 +176,21 @@ export function NotebookCard({
 
           {/* Action Menu Dropdown */}
           <div
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-            style={{ flexShrink: 0, marginTop: -2 }}
+            className="notebook-card-actions"
+            style={{ position: 'relative', flexShrink: 0, marginTop: -2 }}
           >
             <Dropdown
               align="right"
               items={menuItems}
               minWidth={170}
-              trigger={({ toggle }) => (
+              trigger={({ isOpen, toggle }) => (
                 <IconButton
                   aria-label={`Actions for ${title}`}
+                  aria-haspopup="menu"
+                  aria-expanded={isOpen}
                   size="sm"
                   variant="ghost"
+                  className="nb-touch-target"
                   onClick={toggle}
                   style={{
                     color: isHovered ? 'var(--ink)' : 'var(--ink-muted)',

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { DrawingHeader } from './drawing/DrawingHeader';
 import {
   elementIntersectsBox,
@@ -49,7 +50,28 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
   const [strokeStyle, setStrokeStyle] = useState<StrokeStyle>('solid');
   const [opacity, setOpacity] = useState<number>(1);
   const [fontSize, setFontSize] = useState<number>(22);
-  const [showPropertyPanel, setShowPropertyPanel] = useState<boolean>(true);
+  const [isCompact, setIsCompact] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 820 : false
+  );
+  const [showPropertyPanel, setShowPropertyPanel] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 820 : true
+  );
+  const [showMobileHelp, setShowMobileHelp] = useState<boolean>(false);
+
+  useEffect(() => {
+    const onResize = () => {
+      const compact = window.innerWidth <= 820;
+      setIsCompact((prev) => {
+        if (prev !== compact) {
+          setShowPropertyPanel(!compact);
+          if (!compact) setShowMobileHelp(false);
+        }
+        return compact;
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   // Canvas viewport: pan & zoom
   const [zoom, setZoom] = useState<number>(1);
@@ -350,8 +372,10 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
       }
 
       if (e.key === 'Escape') {
+        e.preventDefault();
         if (selectedIds.length > 0) setSelectedIds([]);
-        else setTool('select');
+        else if (tool !== 'select') setTool('select');
+        else onClose();
         return;
       }
 
@@ -410,7 +434,7 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [selectedIds, textEditor, undo, redo, deleteSelected, duplicateSelected, commitText]);
+  }, [tool, selectedIds, textEditor, undo, redo, deleteSelected, duplicateSelected, commitText, onClose]);
 
   // Pointer Down Handler
   const handlePointerDown = useCallback(
@@ -866,8 +890,9 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
       ? 'text'
       : 'crosshair';
 
-  return (
+  const modalContent = (
     <div
+      className="nb-drawing-backdrop"
       style={{
         position: 'fixed',
         inset: 0,
@@ -877,7 +902,7 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
         justifyContent: 'center',
         background: 'rgba(15, 23, 42, 0.65)',
         backdropFilter: 'blur(8px)',
-        padding: '12px',
+        padding: isCompact ? 0 : '12px',
         animation: 'modalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
       }}
       onClick={(e) => {
@@ -885,14 +910,20 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Drawing Studio"
+        className="nb-drawing-modal"
         style={{
-          width: 'min(95vw, 1160px)',
-          height: 'min(90vh, 790px)',
-          minHeight: '520px',
+          width: isCompact ? '100vw' : 'min(95vw, 1160px)',
+          height: isCompact ? '100dvh' : 'min(90dvh, 790px)',
+          minHeight: isCompact ? 0 : '520px',
           background: 'var(--bg-paper)',
-          border: '1px solid var(--border)',
-          borderRadius: '16px',
-          boxShadow: '0 25px 60px -15px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(255,255,255,0.05)',
+          border: isCompact ? 'none' : '1px solid var(--border)',
+          borderRadius: isCompact ? 0 : '16px',
+          boxShadow: isCompact
+            ? 'none'
+            : '0 25px 60px -15px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(255,255,255,0.05)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -906,6 +937,7 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
           hasElements={elements.length > 0}
           zoom={zoom}
           showPropertyPanel={showPropertyPanel}
+          isCompact={isCompact}
           onUndo={undo}
           onRedo={redo}
           onClear={clearCanvas}
@@ -939,6 +971,8 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
               strokeStyle={strokeStyle}
               fontSize={fontSize}
               opacity={opacity}
+              isCompact={isCompact}
+              onClose={() => setShowPropertyPanel(false)}
               onUpdateProperty={updateSelectedProperty}
               onDuplicate={duplicateSelected}
               onDelete={deleteSelected}
@@ -1002,49 +1036,113 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
               />
             )}
 
-            <div
-              style={{
-                position: 'absolute',
-                bottom: 12,
-                right: 14,
-                fontSize: 11,
-                color: 'var(--ink-muted)',
-                background: 'rgba(255, 255, 255, 0.85)',
-                backdropFilter: 'blur(4px)',
-                padding: '4px 8px',
-                borderRadius: 6,
-                border: '1px solid var(--border)',
-                userSelect: 'none',
-                pointerEvents: 'none',
-              }}
-            >
-              Select (V): Drag region to select multiple • Hold{' '}
-              <kbd
+            {!isCompact ? (
+              <div
                 style={{
-                  background: '#eee',
-                  padding: '1px 4px',
-                  borderRadius: 3,
-                  border: '1px solid #ccc',
+                  position: 'absolute',
+                  bottom: 12,
+                  right: 14,
+                  fontSize: 11,
+                  color: 'var(--ink-muted)',
+                  background: 'rgba(255, 255, 255, 0.85)',
+                  backdropFilter: 'blur(4px)',
+                  padding: '4px 8px',
+                  borderRadius: 6,
+                  border: '1px solid var(--border)',
+                  userSelect: 'none',
+                  pointerEvents: 'none',
                 }}
               >
-                Space
-              </kbd>{' '}
-              to pan •{' '}
-              <kbd
-                style={{
-                  background: '#eee',
-                  padding: '1px 4px',
-                  borderRadius: 3,
-                  border: '1px solid #ccc',
-                }}
-              >
-                Ctrl
-              </kbd>{' '}
-              + Scroll to zoom
-            </div>
+                Select (V): Drag region to select multiple • Hold{' '}
+                <kbd
+                  style={{
+                    background: '#eee',
+                    padding: '1px 4px',
+                    borderRadius: 3,
+                    border: '1px solid #ccc',
+                  }}
+                >
+                  Space
+                </kbd>{' '}
+                to pan •{' '}
+                <kbd
+                  style={{
+                    background: '#eee',
+                    padding: '1px 4px',
+                    borderRadius: 3,
+                    border: '1px solid #ccc',
+                  }}
+                >
+                  Ctrl
+                </kbd>{' '}
+                + Scroll to zoom
+              </div>
+            ) : (
+              !showPropertyPanel && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: 10,
+                    right: 10,
+                    zIndex: 25,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-end',
+                    gap: 6,
+                  }}
+                >
+                  {showMobileHelp && (
+                    <div
+                      role="note"
+                      style={{
+                        maxWidth: 240,
+                        padding: '8px 10px',
+                        borderRadius: 10,
+                        background: 'var(--bg-paper)',
+                        border: '1px solid var(--border)',
+                        boxShadow: 'var(--shadow)',
+                        fontSize: 11.5,
+                        lineHeight: 1.45,
+                        color: 'var(--ink-soft)',
+                      }}
+                    >
+                      Drag on canvas to draw. Use <strong>Styles</strong> for colors &amp; stroke, and <strong>− / + / Fit</strong> above to zoom.
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Drawing tips and shortcuts"
+                    aria-expanded={showMobileHelp}
+                    onClick={() => setShowMobileHelp((v) => !v)}
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: '50%',
+                      border: '1px solid var(--border)',
+                      background: showMobileHelp ? 'var(--accent)' : 'var(--bg-paper)',
+                      color: showMobileHelp ? '#ffffff' : 'var(--ink-soft)',
+                      fontSize: 14,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      boxShadow: 'var(--shadow-sm)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    ?
+                  </button>
+                </div>
+              )
+            )}
           </div>
         </div>
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }

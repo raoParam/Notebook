@@ -119,12 +119,18 @@ const TOOL_DEFINITIONS: Array<{
 export function ToolPalette({ tool, onSelectTool }: ToolPaletteProps) {
   return (
     <div
+      className="nb-drawing-tool-palette"
+      role="toolbar"
+      aria-label="Drawing tools"
       style={{
         position: 'absolute',
         top: 14,
         left: '50%',
         transform: 'translateX(-50%)',
         zIndex: 30,
+        maxWidth: 'calc(100% - 16px)',
+        overflowX: 'auto',
+        scrollbarWidth: 'none',
         background: 'var(--bg-paper)',
         border: '1px solid var(--border)',
         borderRadius: 12,
@@ -134,6 +140,7 @@ export function ToolPalette({ tool, onSelectTool }: ToolPaletteProps) {
         gap: 4,
         boxShadow: '0 8px 24px -4px rgba(0, 0, 0, 0.18)',
         userSelect: 'none',
+        WebkitOverflowScrolling: 'touch',
       }}
     >
       {TOOL_DEFINITIONS.map((item) => {
@@ -141,11 +148,15 @@ export function ToolPalette({ tool, onSelectTool }: ToolPaletteProps) {
         return (
           <button
             key={item.id}
+            type="button"
             onClick={() => onSelectTool(item.id)}
             title={item.label}
+            aria-label={item.label}
+            aria-pressed={active}
             style={{
               width: 36,
               height: 36,
+              flexShrink: 0,
               borderRadius: 8,
               border: 'none',
               background: active ? 'var(--accent)' : 'transparent',
@@ -161,6 +172,16 @@ export function ToolPalette({ tool, onSelectTool }: ToolPaletteProps) {
           </button>
         );
       })}
+      <style>{`
+        .nb-drawing-tool-palette::-webkit-scrollbar {
+          display: none;
+        }
+        @media (max-width: 820px) {
+          .nb-drawing-tool-palette {
+            top: 10px !important;
+          }
+        }
+      `}</style>
     </div>
   );
 }

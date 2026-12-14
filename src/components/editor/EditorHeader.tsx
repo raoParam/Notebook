@@ -13,6 +13,7 @@ import {
   MoreVerticalIcon,
   PdfIcon,
   MarkdownIcon,
+  ImportIcon,
 } from './icons';
 
 interface EditorHeaderProps {
@@ -22,6 +23,7 @@ interface EditorHeaderProps {
   isSidebarOpen?: boolean;
   onExportPdf?: () => void;
   onExportMd?: () => void;
+  onImportMd?: (title: string, content: string) => void;
   lastSavedAt?: string;
 }
 
@@ -48,6 +50,7 @@ export function EditorHeader({
   isSidebarOpen = false,
   onExportPdf,
   onExportMd,
+  onImportMd,
   lastSavedAt,
 }: EditorHeaderProps) {
   const router = useRouter();
@@ -55,6 +58,24 @@ export function EditorHeader({
   const moduleSlug = module?.slug || module?.id || 'general';
   const moduleName = module?.name || 'General';
   const notebookTitle = notebook?.title?.trim() || 'Untitled Notebook';
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      if (typeof evt.target?.result !== 'string') return;
+      const title = file.name.replace(/\.md$/i, '').replace(/\.markdown$/i, '');
+      onImportMd?.(title, evt.target.result);
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleTriggerImport = () => {
+    const input = document.getElementById('editor-header-file-input') as HTMLInputElement | null;
+    input?.click();
+  };
 
   const exportItems: DropdownItem[] = [
     ...(onExportPdf
@@ -77,6 +98,21 @@ export function EditorHeader({
           },
         ]
       : []),
+    ...(onImportMd
+      ? [
+          {
+            id: 'divider-export',
+            label: '',
+            divider: true,
+          },
+          {
+            id: 'import-md',
+            label: 'Import Markdown (.md)',
+            icon: <ImportIcon size={14} />,
+            onClick: handleTriggerImport,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -94,8 +130,19 @@ export function EditorHeader({
         gap: 12,
         userSelect: 'none',
         zIndex: 20,
+        boxSizing: 'border-box',
+        width: '100%',
+        maxWidth: '100vw',
       }}
     >
+      <input
+        id="editor-header-file-input"
+        type="file"
+        accept=".md,.markdown,.txt"
+        onChange={handleFileChange}
+        style={{ display: 'none' }}
+      />
+
       {/* Left: Sidebar toggle, Logo, and Breadcrumb */}
       <div
         style={{
@@ -110,7 +157,7 @@ export function EditorHeader({
         <IconButton
           aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
           variant="ghost"
-          size="sm"
+          size="md"
           onClick={onToggleSidebar}
         >
           <MenuIcon size={18} />
@@ -122,9 +169,11 @@ export function EditorHeader({
           onClick={() => router.push('/modules')}
           title="Notebook Workspace (/modules)"
           aria-label="Navigate to Modules overview"
+          className="nb-touch-target"
           style={{
             display: 'flex',
             alignItems: 'center',
+            justifyContent: 'center',
             gap: 6,
             background: 'none',
             border: 'none',
@@ -153,6 +202,7 @@ export function EditorHeader({
         <Link
           href={`/${moduleSlug}`}
           title={`Back to ${moduleName}`}
+          className="editor-breadcrumb-module nb-touch-target"
           style={{
             fontFamily: 'var(--font)',
             fontSize: 'var(--font-size-sm, 13px)',
@@ -164,6 +214,8 @@ export function EditorHeader({
             textOverflow: 'ellipsis',
             maxWidth: 160,
             flexShrink: 1,
+            display: 'inline-flex',
+            alignItems: 'center',
             transition: 'color 0.15s ease',
           }}
           onMouseEnter={(e) => {
@@ -177,6 +229,7 @@ export function EditorHeader({
         </Link>
 
         <span
+          className="editor-breadcrumb-sep"
           style={{
             color: 'var(--border)',
             fontSize: 14,
@@ -189,6 +242,7 @@ export function EditorHeader({
 
         {/* Breadcrumb: Current Notebook Title */}
         <span
+          className="editor-breadcrumb-title"
           style={{
             fontFamily: 'var(--font)',
             fontSize: 'var(--font-size-sm, 13px)',
@@ -210,7 +264,7 @@ export function EditorHeader({
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: 12,
+          gap: 10,
           flexShrink: 0,
         }}
       >
@@ -228,7 +282,7 @@ export function EditorHeader({
           </span>
         )}
 
-        {/* Export Dropdown Menu */}
+        {/* Export / File Actions Dropdown Menu */}
         {exportItems.length > 0 && (
           <Dropdown
             align="right"
@@ -236,7 +290,8 @@ export function EditorHeader({
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label="Notebook export actions"
+                aria-label="Notebook actions"
+                className="nb-touch-target"
                 leftIcon={<MoreVerticalIcon size={16} />}
               >
                 <span className="export-btn-label">Export</span>
@@ -249,11 +304,29 @@ export function EditorHeader({
 
       <style>{`
         @media (max-width: 640px) {
+          .editor-header {
+            padding: 0 10px !important;
+            gap: 6px !important;
+          }
           .editor-saved-indicator {
             display: none !important;
           }
           .export-btn-label {
             display: none !important;
+          }
+          .editor-breadcrumb-module {
+            max-width: 80px !important;
+          }
+          .editor-breadcrumb-title {
+            max-width: 120px !important;
+          }
+        }
+        @media (max-width: 360px) {
+          .editor-breadcrumb-module {
+            max-width: 64px !important;
+          }
+          .editor-breadcrumb-title {
+            max-width: 92px !important;
           }
         }
       `}</style>

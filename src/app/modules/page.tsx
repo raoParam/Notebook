@@ -19,9 +19,11 @@ import { Tabs, type TabItem } from '@/components/ui/Tabs';
 import { Dropdown, type DropdownItem } from '@/components/ui/Dropdown';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { SpinnerIcon, ChevronDownIcon } from '@/components/ui/icons';
+import { ChevronDownIcon } from '@/components/ui/icons';
+import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { ModulesHeader } from '@/components/modules/ModulesHeader';
 import { ModuleCard } from '@/components/modules/ModuleCard';
+import { SettingsModal } from '@/components/SettingsModal';
 import {
   CreateModuleDialog,
   RenameModuleDialog,
@@ -45,6 +47,9 @@ export default function ModulesPage() {
   const [recentModules, setRecentModules] = useState<Module[]>([]);
   const [notebookCounts, setNotebookCounts] = useState<Record<string, number>>({});
   const [isLoading, setIsLoading] = useState(true);
+  const [openingModuleId, setOpeningModuleId] = useState<string | null>(null);
+  const showSkeleton = useDelayedLoading(isLoading, 120);
+  const showOpeningFeedback = useDelayedLoading(Boolean(openingModuleId), 120);
 
   // Filters & Sorting
   const [searchQuery, setSearchQuery] = useState('');
@@ -55,6 +60,15 @@ export default function ModulesPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [moduleToRename, setModuleToRename] = useState<Module | null>(null);
   const [moduleToDelete, setModuleToDelete] = useState<Module | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [autoSyncEnabled, setAutoSyncEnabled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return localStorage.getItem('nb-auto-sync-enabled') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   // Load modules and notebook counts
   const loadData = useCallback(async () => {
@@ -116,6 +130,7 @@ export default function ModulesPage() {
   // Open module action
   const handleOpenModule = useCallback(
     (module: Module) => {
+      setOpeningModuleId(module.id);
       recordModuleOpen(module.id);
       const targetSlug = module.slug || module.id;
       router.push(`/${targetSlug}`);
@@ -258,40 +273,43 @@ export default function ModulesPage() {
       <ModulesHeader
         totalModules={modules.length}
         onNewModule={() => setIsCreateOpen(true)}
+        onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
       {/* Main Content Area */}
       <main
+        className="nb-page-container"
         style={{
           flex: 1,
           overflowY: 'auto',
-          padding: '32px 24px 64px 24px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
         }}
       >
         <div style={{ width: '100%', maxWidth: 1120 }}>
-          {/* Loading state */}
+          {/* Loading state (anti-flash delayed skeleton) */}
           {isLoading ? (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '80px 0',
-                color: 'var(--ink-soft)',
-                gap: 12,
-              }}
-            >
-              <SpinnerIcon size={24} />
-              <span style={{ fontSize: 'var(--font-size-sm, 13px)' }}>
-                Loading modules…
-              </span>
-            </div>
+            showSkeleton ? (
+              <div role="status" aria-busy="true" aria-label="Loading modules">
+                <div className="nb-skeleton" style={{ height: 22, width: 'min(180px, 55%)', marginBottom: 16 }} />
+                <div className="nb-grid-cards">
+                  {[1, 2, 3].map((i) => (
+                    <div
+                      key={i}
+                      className="nb-skeleton"
+                      style={{
+                        height: 160,
+                        borderRadius: 'var(--radius-panel, 12px)',
+                        border: '1px solid var(--border)',
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null
           ) : (
-            <>
+            <div className="nb-page-enter">
               {/* Recently Opened Section */}
               {showRecentSection && (
                 <section style={{ marginBottom: 36 }}>
@@ -318,19 +336,14 @@ export default function ModulesPage() {
                     </h2>
                   </div>
 
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-                      gap: 12,
-                    }}
-                  >
+                  <div className="nb-grid-recent">
                     {recentModules.map((mod) => (
                       <ModuleCard
                         key={`recent-${mod.id}`}
                         module={mod}
                         notebookCount={notebookCounts[mod.id] || 0}
                         variant="compact"
+                        isOpening={showOpeningFeedback && openingModuleId === mod.id}
                         onOpen={handleOpenModule}
                         onRename={(m) => setModuleToRename(m)}
                         onToggleArchive={handleToggleArchive}
@@ -389,17 +402,9 @@ export default function ModulesPage() {
                   </div>
 
                   {/* Search and Sort Toolbar */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: 12,
-                    }}
-                  >
+                  <div className="nb-toolbar-row">
                     {/* Search Input */}
-                    <div style={{ flex: '1 1 260px', maxWidth: 380 }}>
+                    <div className="nb-toolbar-search">
                       <SearchInput
                         placeholder="Search modules by name or description…"
                         value={searchQuery}
@@ -409,7 +414,7 @@ export default function ModulesPage() {
                     </div>
 
                     {/* Sort Dropdown */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <div className="nb-toolbar-sort">
                       <span
                         style={{
                           fontSize: 'var(--font-size-xs, 12px)',
@@ -424,6 +429,7 @@ export default function ModulesPage() {
                           <Button
                             variant="secondary"
                             size="sm"
+                            className="nb-touch-target"
                             leftIcon={<SortIcon size={13} />}
                             rightIcon={<ChevronDownIcon size={12} />}
                           >
@@ -438,19 +444,14 @@ export default function ModulesPage() {
 
                 {/* Modules Grid or Empty State */}
                 {processedModules.length > 0 ? (
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-                      gap: 16,
-                    }}
-                  >
+                  <div className="nb-grid-cards">
                     {processedModules.map((mod) => (
                       <ModuleCard
                         key={mod.id}
                         module={mod}
                         notebookCount={notebookCounts[mod.id] || 0}
                         variant="standard"
+                        isOpening={showOpeningFeedback && openingModuleId === mod.id}
                         onOpen={handleOpenModule}
                         onRename={(m) => setModuleToRename(m)}
                         onToggleArchive={handleToggleArchive}
@@ -499,7 +500,7 @@ export default function ModulesPage() {
                   </div>
                 )}
               </section>
-            </>
+            </div>
           )}
         </div>
       </main>
@@ -525,6 +526,19 @@ export default function ModulesPage() {
         onClose={() => setModuleToDelete(null)}
         onConfirm={handleDeleteModule}
       />
+
+      {isSettingsOpen && (
+        <SettingsModal
+          onClose={() => setIsSettingsOpen(false)}
+          autoSyncEnabled={autoSyncEnabled}
+          onToggleAutoSync={(enabled) => {
+            setAutoSyncEnabled(enabled);
+            try {
+              localStorage.setItem('nb-auto-sync-enabled', enabled ? 'true' : 'false');
+            } catch {}
+          }}
+        />
+      )}
     </div>
   );
 }

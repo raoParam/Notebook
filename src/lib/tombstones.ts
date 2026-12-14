@@ -8,6 +8,7 @@ import {
   type Tombstone,
 } from './db';
 import { computeContentHash } from './hash';
+import { getAvailableNotebookSlug } from './slugs';
 import {
   MAX_FUTURE_CLOCK_SKEW_MS,
   hasTrustedNoteTimestamps,
@@ -421,6 +422,9 @@ export async function updateNoteSafely(
           updatedAt,
           contentHash: candidateHash,
         };
+        if (next.title !== current.title) {
+          next.slug = await getAvailableNotebookSlug(database.notes, current, next.title);
+        }
         await database.notes.put(next);
         return { status: 'saved' as const, note: next };
       }

@@ -40,6 +40,7 @@ export function Dropdown({
 
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const toggle = () => {
@@ -49,6 +50,7 @@ export function Dropdown({
       }
     } else {
       setInternalIsOpen((prev) => !prev);
+      setHighlightedIndex(-1);
     }
   };
 
@@ -82,51 +84,55 @@ export function Dropdown({
   // Keyboard navigation
   const selectableItems = items.filter((item) => !item.divider && !item.disabled);
 
-  useEffect(() => {
+  const focusTrigger = () => triggerRef.current?.querySelector('button')?.focus();
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!isOpen) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      focusTrigger();
+      closeDropdown();
+      return;
+    }
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeDropdown();
+    const menuItems = menuRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+    if (!menuItems?.length) return;
+    const focusedIndex = Array.from(menuItems).indexOf(event.target as HTMLButtonElement);
+    const lastIndex = menuItems.length - 1;
+    let nextIndex: number;
+
+    switch (event.key) {
+      case 'ArrowDown':
+        nextIndex = focusedIndex === lastIndex ? 0 : focusedIndex + 1;
+        break;
+      case 'ArrowUp':
+        nextIndex = focusedIndex <= 0 ? lastIndex : focusedIndex - 1;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = lastIndex;
+        break;
+      default:
         return;
-      }
+    }
 
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setHighlightedIndex((prev) => {
-          const next = prev + 1;
-          return next >= selectableItems.length ? 0 : next;
-        });
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setHighlightedIndex((prev) => {
-          const next = prev - 1;
-          return next < 0 ? selectableItems.length - 1 : next;
-        });
-      } else if (e.key === 'Home') {
-        e.preventDefault();
-        setHighlightedIndex(0);
-      } else if (e.key === 'End') {
-        e.preventDefault();
-        setHighlightedIndex(selectableItems.length - 1);
-      } else if (e.key === 'Enter' || e.key === ' ') {
-        if (highlightedIndex >= 0 && highlightedIndex < selectableItems.length) {
-          e.preventDefault();
-          const targetItem = selectableItems[highlightedIndex];
-          targetItem.onClick?.();
-          closeDropdown();
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, highlightedIndex, selectableItems, closeDropdown]);
+    event.preventDefault();
+    setHighlightedIndex(nextIndex);
+    menuItems[nextIndex].focus();
+  };
 
   return (
     <div
       ref={containerRef}
+      onKeyDown={handleKeyDown}
+      onBlur={(event) => {
+        if (isOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          closeDropdown();
+        }
+      }}
       style={{
         position: 'relative',
         display: 'inline-block',
@@ -136,9 +142,10 @@ export function Dropdown({
     >
       <FocusStyles />
       <div
-        onClick={toggle}
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
+        ref={triggerRef}
+        onClick={typeof trigger === 'function' ? undefined : toggle}
+        aria-haspopup={typeof trigger === 'function' ? undefined : 'menu'}
+        aria-expanded={typeof trigger === 'function' ? undefined : isOpen}
         style={{ display: 'inline-block' }}
       >
         {typeof trigger === 'function' ? trigger({ isOpen, toggle }) : trigger}
@@ -149,18 +156,20 @@ export function Dropdown({
           ref={menuRef}
           role="menu"
           aria-orientation="vertical"
+          className="nb-dropdown-menu"
           style={{
             position: 'absolute',
             top: 'calc(100% + 4px)',
             [align === 'right' ? 'right' : 'left']: 0,
             zIndex: 150,
             minWidth: typeof minWidth === 'number' ? `${minWidth}px` : minWidth,
+            maxWidth: 'calc(100vw - 24px)',
             background: 'var(--bg-paper)',
             border: '1px solid var(--border)',
             borderRadius: 'var(--radius-control)',
             boxShadow: 'var(--shadow)',
             padding: '4px',
-            animation: 'nbFadeIn 0.12s ease-out forwards',
+            transformOrigin: align === 'right' ? 'top right' : 'top left',
           }}
         >
           {items.map((item, index) => {
@@ -186,12 +195,14 @@ export function Dropdown({
                 key={item.id}
                 role="menuitem"
                 type="button"
+                tabIndex={-1}
                 disabled={item.disabled}
                 aria-disabled={item.disabled}
                 onClick={() => {
                   if (item.disabled) return;
-                  item.onClick?.();
+                  focusTrigger();
                   closeDropdown();
+                  item.onClick?.();
                 }}
                 onMouseEnter={() => {
                   if (!item.disabled) setHighlightedIndex(selectableIndex);

@@ -75,7 +75,7 @@ describe('Editor unsaved-changes protection during incoming sync updates', () =>
     });
 
     const titleInput = container.querySelector('input.note-title-input') as HTMLInputElement;
-    const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
+    const textarea = container.querySelector('.write-pane textarea') as HTMLTextAreaElement;
 
     // User edits content (within 350ms debounce window, not yet saved)
     await act(async () => {
@@ -143,7 +143,7 @@ describe('Editor unsaved-changes protection during incoming sync updates', () =>
     });
 
     const titleInput = container.querySelector('input.note-title-input') as HTMLInputElement;
-    const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
+    const textarea = container.querySelector('.write-pane textarea') as HTMLTextAreaElement;
 
     await act(async () => {
       setReactInputValue(titleInput, 'Unsaved Local Title');
@@ -220,7 +220,7 @@ describe('Editor unsaved-changes protection during incoming sync updates', () =>
     });
 
     const titleInput = container.querySelector('input.note-title-input') as HTMLInputElement;
-    const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
+    const textarea = container.querySelector('.write-pane textarea') as HTMLTextAreaElement;
     expect(titleInput.value).toBe('Remote Title');
     expect(textarea.value).toBe('Remote Body');
     expect(onUpdate).not.toHaveBeenCalled();
@@ -248,7 +248,7 @@ describe('Editor unsaved-changes protection during incoming sync updates', () =>
       );
     });
 
-    const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
+    const textarea = container.querySelector('.write-pane textarea') as HTMLTextAreaElement;
     await act(async () => {
       setReactInputValue(textarea, 'Edited Body 1 before switch');
     });
@@ -281,7 +281,7 @@ describe('Editor unsaved-changes protection during incoming sync updates', () =>
       await vi.advanceTimersByTimeAsync(400);
     });
     expect(updateCalls).toHaveLength(1);
-    expect((container.querySelector('textarea') as HTMLTextAreaElement).value).toBe('Body 2');
+    expect((container.querySelector('.write-pane textarea') as HTMLTextAreaElement).value).toBe('Body 2');
   });
 
   it('persists pending title edits for the original note when switching notes before 350ms', async () => {
@@ -344,7 +344,7 @@ describe('Editor unsaved-changes protection during incoming sync updates', () =>
       );
     });
 
-    const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
+    const textarea = container.querySelector('.write-pane textarea') as HTMLTextAreaElement;
     await act(async () => {
       setReactInputValue(textarea, 'Unsaved before unmount');
     });
@@ -364,6 +364,43 @@ describe('Editor unsaved-changes protection during incoming sync updates', () =>
     root = createRoot(container);
   });
 
+  it('saves the full mobile title as a single line through the existing debounce', async () => {
+    const onUpdate = vi.fn();
+    const title = 'Advanced Distributed Systems and Consensus Protocols in Local-First Architecture';
+    const note = makeNote({ title });
+
+    await act(async () => {
+      root.render(
+        <Editor
+          note={note}
+          onUpdate={onUpdate}
+          onImportNote={vi.fn()}
+          onExportPdf={vi.fn()}
+          onExportMd={vi.fn()}
+        />
+      );
+    });
+
+    const titleField = container.querySelector<HTMLTextAreaElement>('textarea.note-title-mobile')!;
+    expect(titleField.value).toBe(title);
+
+    await act(async () => {
+      setReactInputValue(titleField, `${title}\nRevision two`);
+      await vi.advanceTimersByTimeAsync(349);
+    });
+    expect(titleField.value).toBe(`${title} Revision two`);
+    expect(onUpdate).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+    expect(onUpdate).toHaveBeenCalledWith(
+      { title: `${title} Revision two`, content: note.content },
+      note.id
+    );
+  });
+
   it('maintains ordinary 350ms debounced save timing when staying on the same note', async () => {
     const onUpdate = vi.fn();
     const note1 = makeNote({ id: 'note-1', title: 'Title', content: 'Start' });
@@ -380,7 +417,7 @@ describe('Editor unsaved-changes protection during incoming sync updates', () =>
       );
     });
 
-    const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
+    const textarea = container.querySelector('.write-pane textarea') as HTMLTextAreaElement;
     await act(async () => {
       setReactInputValue(textarea, 'Draft 1');
     });

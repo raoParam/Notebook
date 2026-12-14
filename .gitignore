@@ -45,6 +45,8 @@ yarn-error.log*
 
 # agent and temporary directories
 .agents/
+.local-artifacts/
+.playwright-mcp/
 
 # vercel
 .vercel

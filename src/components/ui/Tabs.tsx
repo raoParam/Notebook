@@ -79,6 +79,9 @@ export function Tabs({
           background: 'var(--bg-sidebar)',
           borderRadius: 'var(--radius-control)',
           border: '1px solid var(--border)',
+          maxWidth: '100%',
+          overflowX: 'auto',
+          scrollbarWidth: 'none',
         };
     }
   };
@@ -156,7 +159,7 @@ export function Tabs({
                 if (!item.disabled) onChange(item.id);
               }}
               onKeyDown={(e) => handleKeyDown(e, index)}
-              className="nb-focus-ring"
+              className="nb-focus-ring nb-touch-target"
               style={getTabStyle(item, isActive)}
             >
               {item.icon && (
