@@ -22,6 +22,7 @@ export interface ModuleCardProps {
   variant?: 'standard' | 'compact';
   isOpening?: boolean;
   onOpen: (module: Module) => void;
+  onPrefetch?: (module: Module) => void;
   onRename?: (module: Module) => void;
   onToggleArchive?: (module: Module) => void;
   onDelete?: (module: Module) => void;
@@ -60,6 +61,7 @@ export function ModuleCard({
   variant = 'standard',
   isOpening = false,
   onOpen,
+  onPrefetch,
   onRename,
   onToggleArchive,
   onDelete,
@@ -135,9 +137,13 @@ export function ModuleCard({
         tabIndex={0}
         onClick={handleCardClick}
         onKeyDown={handleKeyDown}
-        onMouseEnter={() => setIsHovered(true)}
+        onFocus={() => onPrefetch?.(module)}
+        onMouseEnter={() => {
+          setIsHovered(true);
+          onPrefetch?.(module);
+        }}
         onMouseLeave={() => setIsHovered(false)}
-        className={`nb-focus-ring nb-card-interactive ${className}`}
+        className={`nb-focus-ring nb-card-interactive ${isHovered ? 'is-hovered' : ''} ${className}`}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -256,9 +262,13 @@ export function ModuleCard({
       tabIndex={0}
       onClick={handleCardClick}
       onKeyDown={handleKeyDown}
-      onMouseEnter={() => setIsHovered(true)}
+      onFocus={() => onPrefetch?.(module)}
+      onMouseEnter={() => {
+        setIsHovered(true);
+        onPrefetch?.(module);
+      }}
       onMouseLeave={() => setIsHovered(false)}
-      className={`nb-focus-ring nb-card-interactive ${className}`}
+      className={`nb-focus-ring nb-card-interactive ${isHovered ? 'is-hovered' : ''} ${className}`}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -269,7 +279,6 @@ export function ModuleCard({
         border: isHovered ? '1px solid var(--accent-soft)' : '1px solid var(--border)',
         boxShadow: isHovered ? 'var(--shadow)' : 'var(--shadow-sm)',
         cursor: 'pointer',
-        transform: isHovered ? 'translateY(-2px)' : 'translateY(0)',
         position: 'relative',
         userSelect: 'none',
         minHeight: 160,

@@ -68,4 +68,5 @@ export interface TextEditorState {
 export interface DrawingCanvasProps {
   onInsert: (dataUrl: string) => void;
   onClose: () => void;
+  isClosing?: boolean;
 }

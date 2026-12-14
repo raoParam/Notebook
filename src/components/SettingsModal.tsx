@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTheme } from '@/components/ThemeProvider';
 import { AppearanceSettings } from './settings/AppearanceSettings';
 import { closeBtnStyle, navTabStyle } from './settings/styles';
@@ -21,6 +21,8 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('appearance');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isClosing, setIsClosing] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
 
   const [notification, setNotification] = useState<{
@@ -47,6 +49,31 @@ export function SettingsModal({
     updateFont,
     resetFonts,
   } = useTheme();
+
+  const requestClose = useCallback(() => {
+    if (isClosing) return;
+    setIsClosing(true);
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    closeTimeoutRef.current = setTimeout(() => {
+      closeTimeoutRef.current = null;
+      onClose();
+    }, prefersReduced ? 0 : 140);
+  }, [isClosing, onClose]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !showImportDialog) {
+        event.preventDefault();
+        requestClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [requestClose, showImportDialog]);
+
+  useEffect(() => () => {
+    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+  }, []);
 
   const handleSave = () => {
     saveCustomTheme(customThemeName);
@@ -146,8 +173,14 @@ export function SettingsModal({
         background: 'rgba(0, 0, 0, 0.5)',
         backdropFilter: 'blur(3px)',
         padding: 16,
+        pointerEvents: isClosing ? 'none' : 'auto',
+        animation: isClosing
+          ? 'nbFadeOut var(--motion-exit, 140ms) var(--ease-out, ease) forwards'
+          : 'nbFadeIn var(--motion-base, 180ms) var(--ease-out, ease) forwards',
       }}
-      onClick={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) requestClose();
+      }}
     >
       <div
         className="settings-modal-card"
@@ -162,7 +195,9 @@ export function SettingsModal({
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
-          animation: 'modalIn 0.2s ease-out',
+          animation: isClosing
+            ? 'nbModalExit var(--motion-exit, 140ms) var(--ease-out, ease) forwards'
+            : 'nbModalEnter var(--motion-base, 180ms) var(--ease-out, ease) forwards',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -208,7 +243,7 @@ export function SettingsModal({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button onClick={onClose} title="Close Settings" style={closeBtnStyle}>
+            <button onClick={requestClose} title="Close Settings" style={closeBtnStyle}>
               <svg
                 width="16"
                 height="16"

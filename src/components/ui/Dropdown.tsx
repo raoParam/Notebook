@@ -37,11 +37,22 @@ export function Dropdown({
   const isControlled = controlledIsOpen !== undefined;
   const [internalIsOpen, setInternalIsOpen] = useState(false);
   const isOpen = isControlled ? controlledIsOpen : internalIsOpen;
+  const [isRendered, setIsRendered] = useState(isOpen);
 
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      const frame = requestAnimationFrame(() => setIsRendered(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const timer = setTimeout(() => setIsRendered(false), prefersReduced ? 0 : 140);
+    return () => clearTimeout(timer);
+  }, [isOpen]);
 
   const toggle = () => {
     if (isControlled) {
@@ -49,7 +60,11 @@ export function Dropdown({
         onClose?.();
       }
     } else {
-      setInternalIsOpen((prev) => !prev);
+      setInternalIsOpen((prev) => {
+        const next = !prev;
+        if (next) setIsRendered(true);
+        return next;
+      });
       setHighlightedIndex(-1);
     }
   };
@@ -151,12 +166,13 @@ export function Dropdown({
         {typeof trigger === 'function' ? trigger({ isOpen, toggle }) : trigger}
       </div>
 
-      {isOpen && (
+      {(isOpen || isRendered) && (
         <div
           ref={menuRef}
           role="menu"
           aria-orientation="vertical"
-          className="nb-dropdown-menu"
+          aria-hidden={!isOpen}
+          className={`nb-dropdown-menu${isOpen ? '' : ' nb-dropdown-menu-closing'}`}
           style={{
             position: 'absolute',
             top: 'calc(100% + 4px)',
@@ -170,6 +186,7 @@ export function Dropdown({
             boxShadow: 'var(--shadow)',
             padding: '4px',
             transformOrigin: align === 'right' ? 'top right' : 'top left',
+            pointerEvents: isOpen ? 'auto' : 'none',
           }}
         >
           {items.map((item, index) => {

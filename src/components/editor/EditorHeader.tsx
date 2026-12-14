@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { Module, Notebook } from '@/types/workspace';
+import type { EditorSaveStatus } from '@/components/Editor';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Dropdown, type DropdownItem } from '@/components/ui/Dropdown';
@@ -25,6 +26,7 @@ interface EditorHeaderProps {
   onExportMd?: () => void;
   onImportMd?: (title: string, content: string) => void;
   lastSavedAt?: string;
+  saveStatus?: EditorSaveStatus;
 }
 
 function formatRelativeTime(iso?: string): string {
@@ -52,6 +54,7 @@ export function EditorHeader({
   onExportMd,
   onImportMd,
   lastSavedAt,
+  saveStatus = 'saved',
 }: EditorHeaderProps) {
   const router = useRouter();
 
@@ -269,16 +272,27 @@ export function EditorHeader({
         }}
       >
         {/* Saved status text */}
-        {lastSavedAt && (
+        {(saveStatus !== 'saved' || lastSavedAt) && (
           <span
             className="editor-saved-indicator"
+            role="status"
+            aria-live="polite"
+            data-status={saveStatus}
             style={{
               fontSize: 'var(--font-size-xs, 12px)',
-              color: 'var(--ink-muted)',
+              color: saveStatus === 'error'
+                ? 'var(--danger)'
+                : saveStatus === 'saving'
+                ? 'var(--ink-soft)'
+                : 'var(--ink-muted)',
               whiteSpace: 'nowrap',
             }}
           >
-            Saved {formatRelativeTime(lastSavedAt)}
+            {saveStatus === 'saving'
+              ? 'Saving…'
+              : saveStatus === 'error'
+              ? 'Save failed'
+              : `Saved ${formatRelativeTime(lastSavedAt)}`}
           </span>
         )}
 
@@ -308,7 +322,7 @@ export function EditorHeader({
             padding: 0 10px !important;
             gap: 6px !important;
           }
-          .editor-saved-indicator {
+          .editor-saved-indicator[data-status="saved"] {
             display: none !important;
           }
           .export-btn-label {

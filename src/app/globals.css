@@ -25,17 +25,20 @@ html, body {
 }
 
 body, header, aside, main, section, nav {
-  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+  transition:
+    background-color var(--motion-slow, 240ms) var(--ease-standard, ease),
+    color var(--motion-slow, 240ms) var(--ease-standard, ease),
+    border-color var(--motion-slow, 240ms) var(--ease-standard, ease);
 }
 
 @keyframes modalIn {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: translateY(0);
   }
 }
 
@@ -177,6 +180,29 @@ body > div:first-child {
   animation: nbPageEnter var(--motion-base, 180ms) var(--ease-out, ease) both;
 }
 
+@keyframes nbNavigationProgress {
+  from { transform: scaleX(0.08); }
+  to { transform: scaleX(0.88); }
+}
+.nb-navigation-loading {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 2000;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  animation: nbFadeIn 1ms linear 120ms forwards;
+}
+.nb-navigation-loading-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  animation: nbNavigationProgress 900ms var(--ease-standard, ease) infinite alternate;
+}
+
 @keyframes nbDropdownEnter {
   from { opacity: 0; transform: translateY(-4px) scale(0.98); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -184,6 +210,25 @@ body > div:first-child {
 .nb-dropdown-menu {
   animation: nbDropdownEnter var(--motion-fast, 120ms) var(--ease-out, ease) forwards;
   transform-origin: top right;
+}
+@keyframes nbDropdownExit {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-3px); }
+}
+.nb-dropdown-menu-closing {
+  animation: nbDropdownExit var(--motion-exit, 140ms) var(--ease-out, ease) forwards;
+}
+.nb-drawing-backdrop {
+  animation: nbFadeIn var(--motion-base, 180ms) var(--ease-out, ease) forwards;
+}
+.nb-drawing-modal {
+  animation: nbModalEnter var(--motion-base, 180ms) var(--ease-out, ease) forwards;
+}
+.nb-drawing-backdrop.nb-modal-closing {
+  animation: nbFadeOut var(--motion-exit, 140ms) var(--ease-out, ease) forwards;
+}
+.nb-drawing-modal.nb-modal-closing {
+  animation: nbModalExit var(--motion-exit, 140ms) var(--ease-out, ease) forwards;
 }
 
 @keyframes nbSkeletonPulse {
@@ -205,12 +250,12 @@ body > div:first-child {
   to   { opacity: 0; }
 }
 @keyframes nbModalEnter {
-  from { opacity: 0; transform: scale(0.97) translateY(6px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 @keyframes nbModalExit {
-  from { opacity: 1; transform: scale(1) translateY(0); }
-  to   { opacity: 0; transform: scale(0.97) translateY(4px); }
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(3px); }
 }
 @keyframes nbSwitchingPulse {
   0%, 100% { opacity: 0.5; }
@@ -238,6 +283,18 @@ body > div:first-child {
               box-shadow var(--motion-fast, 120ms) var(--ease-out, ease),
               background-color var(--motion-fast, 120ms) var(--ease-out, ease);
 }
+.nb-card-interactive.is-hovered { transform: translateY(-2px); }
+.nb-card-interactive:active { transform: translateY(0) scale(0.99); }
+.nb-interactive-control {
+  transition:
+    background-color var(--motion-fast, 120ms) var(--ease-standard, ease),
+    border-color var(--motion-fast, 120ms) var(--ease-standard, ease),
+    color var(--motion-fast, 120ms) var(--ease-standard, ease),
+    box-shadow var(--motion-fast, 120ms) var(--ease-standard, ease),
+    opacity var(--motion-fast, 120ms) var(--ease-standard, ease),
+    transform var(--motion-fast, 120ms) var(--ease-standard, ease);
+}
+.nb-interactive-control:active { transform: scale(0.97); }
 
 .nb-toolbar-row {
   display: flex;
@@ -306,6 +363,11 @@ body > div:first-child {
 @media (prefers-reduced-motion: reduce) {
   .nb-page-enter,
   .nb-dropdown-menu,
+  .nb-dropdown-menu-closing,
+  .nb-drawing-backdrop,
+  .nb-drawing-modal,
+  .nb-navigation-loading,
+  .nb-navigation-loading-bar,
   .nb-skeleton,
   .nb-switching-bar,
   .animate-fade-in {
@@ -315,4 +377,9 @@ body > div:first-child {
     transition: none !important;
     transform: none !important;
   }
+  .nb-interactive-control {
+    transition: none !important;
+    transform: none !important;
+  }
+  .nb-navigation-loading { opacity: 1; }
 }

@@ -19,6 +19,7 @@ export interface NotebookCardProps {
   notebook: Notebook;
   isOpening?: boolean;
   onOpen: (id: string) => void;
+  onPrefetch?: (id: string) => void;
   onRename: (notebook: Notebook) => void;
   onMove: (notebook: Notebook) => void;
   onTogglePin: (notebook: Notebook) => void;
@@ -29,6 +30,7 @@ export function NotebookCard({
   notebook,
   isOpening = false,
   onOpen,
+  onPrefetch,
   onRename,
   onMove,
   onTogglePin,
@@ -71,9 +73,12 @@ export function NotebookCard({
 
   return (
     <div
-      onMouseEnter={() => setIsHovered(true)}
+      onMouseEnter={() => {
+        setIsHovered(true);
+        onPrefetch?.(notebook.id);
+      }}
       onMouseLeave={() => setIsHovered(false)}
-      className="notebook-card nb-card-interactive"
+      className={`notebook-card nb-card-interactive ${isHovered ? 'is-hovered' : ''}`}
       style={{
         position: 'relative',
         display: 'flex',
@@ -88,7 +93,6 @@ export function NotebookCard({
         boxShadow: isHovered
           ? '0 4px 12px color-mix(in srgb, var(--ink) 8%, transparent)'
           : 'var(--shadow-sm)',
-        transform: isHovered ? 'translateY(-2px)' : 'none',
         opacity: isOpening ? 0.65 : 1,
         boxSizing: 'border-box',
       }}
@@ -105,6 +109,7 @@ export function NotebookCard({
         className="nb-focus-ring"
         aria-label={`Open notebook ${title}`}
         onClick={() => onOpen(notebook.id)}
+        onFocus={() => onPrefetch?.(notebook.id)}
         style={{
           position: 'absolute',
           inset: 0,

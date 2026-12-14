@@ -37,7 +37,7 @@ export type {
   ToolType,
 } from './drawing/types';
 
-export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
+export function DrawingCanvas({ onInsert, onClose, isClosing = false }: DrawingCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -892,7 +892,7 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
 
   const modalContent = (
     <div
-      className="nb-drawing-backdrop"
+      className={`nb-drawing-backdrop${isClosing ? ' nb-modal-closing' : ''}`}
       style={{
         position: 'fixed',
         inset: 0,
@@ -903,7 +903,7 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
         background: 'rgba(15, 23, 42, 0.65)',
         backdropFilter: 'blur(8px)',
         padding: isCompact ? 0 : '12px',
-        animation: 'modalIn 0.18s cubic-bezier(0.16, 1, 0.3, 1)',
+        pointerEvents: isClosing ? 'none' : 'auto',
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -913,7 +913,7 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Drawing Studio"
-        className="nb-drawing-modal"
+        className={`nb-drawing-modal${isClosing ? ' nb-modal-closing' : ''}`}
         style={{
           width: isCompact ? '100vw' : 'min(95vw, 1160px)',
           height: isCompact ? '100dvh' : 'min(90dvh, 790px)',

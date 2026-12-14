@@ -17,12 +17,14 @@ interface EditorProps {
   onUpdate: (
     patch: Partial<Pick<Note, 'title' | 'content' | 'attachments'>>,
     noteId?: string
-  ) => void;
+  ) => void | Promise<void>;
+  onSaveStatusChange?: (status: EditorSaveStatus, noteId: string) => void;
   onImportNote: (title: string, content: string) => void;
   onExportPdf: () => void;
   onExportMd: () => void;
 }
 
+export type EditorSaveStatus = 'saving' | 'saved' | 'error';
 type MobileTab = 'write' | 'preview';
 type FullScreenMode = 'none' | 'write' | 'preview';
 
@@ -47,11 +49,20 @@ function uniqueLabel(
   return label;
 }
 
-export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }: EditorProps) {
+export function Editor({
+  note,
+  onUpdate,
+  onSaveStatusChange,
+  onImportNote,
+  onExportPdf,
+  onExportMd,
+}: EditorProps) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const [mobileTab, setMobileTab] = useState<MobileTab>('write');
   const [fullScreenMode, setFullScreenMode] = useState<FullScreenMode>('none');
   const [showDrawing, setShowDrawing] = useState(false);
+  const [isDrawingClosing, setIsDrawingClosing] = useState(false);
+  const drawingCloseTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [title, setTitle] = useState(note.title);
@@ -62,8 +73,43 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
   const dirtyFieldsRef = useRef({ title: false, content: false });
   const pendingSaveRef = useRef<{
     noteId: string;
+    version: number;
     onUpdate: EditorProps['onUpdate'];
+    onSaveStatusChange?: EditorProps['onSaveStatusChange'];
   } | null>(null);
+  const saveVersionRef = useRef(0);
+  const onUpdateRef = useRef(onUpdate);
+  const onSaveStatusChangeRef = useRef(onSaveStatusChange);
+
+  useEffect(() => {
+    onUpdateRef.current = onUpdate;
+    onSaveStatusChangeRef.current = onSaveStatusChange;
+  }, [onSaveStatusChange, onUpdate]);
+
+  const persistUpdate = useCallback(
+    (
+      patch: Partial<Pick<Note, 'title' | 'content' | 'attachments'>>,
+      noteId: string,
+      version: number,
+      update = onUpdateRef.current,
+      reportStatus = onSaveStatusChangeRef.current
+    ) => {
+      void Promise.resolve()
+        .then(() => update(patch, noteId))
+        .then(() => {
+          if (version === saveVersionRef.current) {
+            reportStatus?.('saved', noteId);
+          }
+        })
+        .catch((err: unknown) => {
+          console.error('Failed to save notebook:', err);
+          if (version === saveVersionRef.current) {
+            reportStatus?.('error', noteId);
+          }
+        });
+    },
+    []
+  );
 
   const flushPendingSave = useCallback(() => {
     if (saveTimeout.current) {
@@ -81,12 +127,19 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
     pendingSaveRef.current = null;
     dirtyFieldsRef.current = { title: false, content: false };
     lastWrittenRef.current = snapshot;
-    pending.onUpdate(snapshot, pending.noteId);
-  }, []);
+    persistUpdate(
+      snapshot,
+      pending.noteId,
+      pending.version,
+      pending.onUpdate,
+      pending.onSaveStatusChange
+    );
+  }, [persistUpdate]);
 
   useEffect(() => {
     if (note.id !== noteIdRef.current) {
       flushPendingSave();
+      saveVersionRef.current += 1;
       noteIdRef.current = note.id;
       dirtyFieldsRef.current = { title: false, content: false };
       lastWrittenRef.current = { title: note.title, content: note.content };
@@ -94,6 +147,11 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
       setTitle(note.title);
       setContent(note.content);
       setShowDrawing(false);
+      setIsDrawingClosing(false);
+      if (drawingCloseTimeout.current) {
+        clearTimeout(drawingCloseTimeout.current);
+        drawingCloseTimeout.current = null;
+      }
       setUploadError(null);
       setFullScreenMode('none');
       return;
@@ -127,6 +185,7 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
   useEffect(() => {
     return () => {
       flushPendingSave();
+      if (drawingCloseTimeout.current) clearTimeout(drawingCloseTimeout.current);
     };
   }, [flushPendingSave]);
 
@@ -144,9 +203,16 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
   const scheduleUpdate = useCallback(
     (nextDraft: { title: string; content: string }, dirtyField: 'title' | 'content') => {
       const targetNoteId = noteIdRef.current;
+      const version = ++saveVersionRef.current;
       draftRef.current = nextDraft;
       dirtyFieldsRef.current[dirtyField] = true;
-      pendingSaveRef.current = { noteId: targetNoteId, onUpdate };
+      pendingSaveRef.current = {
+        noteId: targetNoteId,
+        version,
+        onUpdate,
+        onSaveStatusChange,
+      };
+      onSaveStatusChange?.('saving', targetNoteId);
       if (saveTimeout.current) clearTimeout(saveTimeout.current);
       saveTimeout.current = setTimeout(() => {
         saveTimeout.current = null;
@@ -155,12 +221,18 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
         const snapshot = { ...draftRef.current };
         dirtyFieldsRef.current = { title: false, content: false };
         lastWrittenRef.current = snapshot;
-        const saveFn = pending?.onUpdate ?? onUpdate;
         const saveId = pending?.noteId ?? targetNoteId;
-        saveFn(snapshot, saveId);
+        const saveVersion = pending?.version ?? version;
+        persistUpdate(
+          snapshot,
+          saveId,
+          saveVersion,
+          pending?.onUpdate,
+          pending?.onSaveStatusChange
+        );
       }, 350);
     },
-    [onUpdate]
+    [onSaveStatusChange, onUpdate, persistUpdate]
   );
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -235,6 +307,7 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
 
   function insertAttachment(rawName: string, dataUrl: string) {
     const targetNoteId = noteIdRef.current;
+    const version = ++saveVersionRef.current;
     if (saveTimeout.current) {
       clearTimeout(saveTimeout.current);
       saveTimeout.current = null;
@@ -255,8 +328,33 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
     dirtyFieldsRef.current = { title: false, content: false };
     lastWrittenRef.current = { title: curTitle, content: newContent };
     setContent(newContent);
-    onUpdate({ attachments, content: newContent, title: curTitle }, targetNoteId);
+    onSaveStatusChange?.('saving', targetNoteId);
+    persistUpdate({ attachments, content: newContent, title: curTitle }, targetNoteId, version);
   }
+
+  const closeDrawing = useCallback(() => {
+    if (!showDrawing || isDrawingClosing) return;
+    setIsDrawingClosing(true);
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    drawingCloseTimeout.current = setTimeout(() => {
+      drawingCloseTimeout.current = null;
+      setShowDrawing(false);
+      setIsDrawingClosing(false);
+    }, reducedMotion ? 0 : 140);
+  }, [isDrawingClosing, showDrawing]);
+
+  const toggleDrawing = useCallback(() => {
+    if (showDrawing) {
+      closeDrawing();
+      return;
+    }
+    if (drawingCloseTimeout.current) {
+      clearTimeout(drawingCloseTimeout.current);
+      drawingCloseTimeout.current = null;
+    }
+    setIsDrawingClosing(false);
+    setShowDrawing(true);
+  }, [closeDrawing, showDrawing]);
 
   async function handleImageUpload(file: File) {
     setUploadError(null);
@@ -273,7 +371,7 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
   function handleDrawingInsert(dataUrl: string) {
     setUploadError(null);
     insertAttachment('drawing', dataUrl);
-    setShowDrawing(false);
+    closeDrawing();
   }
 
   function handleCommand(cmd: string) {
@@ -386,7 +484,7 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
       <Toolbar
         onCommand={handleCommand}
         onImageUpload={handleImageUpload}
-        onToggleDrawing={() => setShowDrawing((v) => !v)}
+        onToggleDrawing={toggleDrawing}
         onExportPdf={onExportPdf}
         onExportMd={onExportMd}
         onToggleFullScreenWrite={toggleFullScreenWrite}
@@ -436,7 +534,8 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
       {showDrawing && (
         <DrawingCanvas
           onInsert={handleDrawingInsert}
-          onClose={() => setShowDrawing(false)}
+          onClose={closeDrawing}
+          isClosing={isDrawingClosing}
         />
       )}
 

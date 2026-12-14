@@ -185,6 +185,72 @@ describe('Editor unsaved-changes protection during incoming sync updates', () =>
     );
   });
 
+  it('keeps the save indicator on Saving until IndexedDB persistence resolves', async () => {
+    let resolveSave!: () => void;
+    const onUpdate = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSave = resolve;
+        })
+    );
+    const onSaveStatusChange = vi.fn();
+
+    await act(async () => {
+      root.render(
+        <Editor
+          note={makeNote()}
+          onUpdate={onUpdate}
+          onSaveStatusChange={onSaveStatusChange}
+          onImportNote={vi.fn()}
+          onExportPdf={vi.fn()}
+          onExportMd={vi.fn()}
+        />
+      );
+    });
+
+    const textarea = container.querySelector('.write-pane textarea') as HTMLTextAreaElement;
+    await act(async () => setReactInputValue(textarea, 'Persisted body'));
+    expect(onSaveStatusChange).toHaveBeenLastCalledWith('saving', 'note-1');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(350);
+    });
+    expect(onUpdate).toHaveBeenCalledOnce();
+    expect(onSaveStatusChange).toHaveBeenLastCalledWith('saving', 'note-1');
+
+    await act(async () => resolveSave());
+    expect(onSaveStatusChange).toHaveBeenLastCalledWith('saved', 'note-1');
+  });
+
+  it('reports a save error only after the persistence callback rejects', async () => {
+    const onUpdate = vi.fn().mockRejectedValue(new Error('IndexedDB unavailable'));
+    const onSaveStatusChange = vi.fn();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await act(async () => {
+      root.render(
+        <Editor
+          note={makeNote()}
+          onUpdate={onUpdate}
+          onSaveStatusChange={onSaveStatusChange}
+          onImportNote={vi.fn()}
+          onExportPdf={vi.fn()}
+          onExportMd={vi.fn()}
+        />
+      );
+    });
+
+    const textarea = container.querySelector('.write-pane textarea') as HTMLTextAreaElement;
+    await act(async () => setReactInputValue(textarea, 'Failed body'));
+    expect(onSaveStatusChange).toHaveBeenLastCalledWith('saving', 'note-1');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(350);
+    });
+    await act(async () => Promise.resolve());
+    expect(onSaveStatusChange).toHaveBeenLastCalledWith('error', 'note-1');
+  });
+
   it('accepts incoming synced changes normally when there are no unsaved local edits', async () => {
     const onUpdate = vi.fn();
     const initialNote = makeNote();

@@ -158,7 +158,7 @@ export function Dialog({
           padding: '16px',
           pointerEvents: isClosing ? 'none' : 'auto',
           animation: isClosing
-            ? 'nbFadeOut var(--motion-fast, 120ms) var(--ease-out, ease-out) forwards'
+            ? 'nbFadeOut var(--motion-exit, 140ms) var(--ease-out, ease-out) forwards'
             : 'nbFadeIn var(--motion-base, 150ms) var(--ease-out, ease-out) forwards',
         }}
       >
@@ -183,7 +183,7 @@ export function Dialog({
             flexDirection: 'column',
             outline: 'none',
             animation: isClosing
-              ? 'nbModalExit var(--motion-fast, 120ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards'
+              ? 'nbModalExit var(--motion-exit, 140ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards'
               : 'nbModalEnter var(--motion-base, 180ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards',
             boxSizing: 'border-box',
             ...style,

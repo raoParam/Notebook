@@ -119,10 +119,12 @@ describe('Module Detail Components & Helpers', () => {
 
     it('opens the notebook from its own button', async () => {
       const onOpen = vi.fn();
+      const onPrefetch = vi.fn();
       const container = await renderElement(
         <NotebookCard
           notebook={mockNote}
           onOpen={onOpen}
+          onPrefetch={onPrefetch}
           onRename={vi.fn()}
           onMove={vi.fn()}
           onTogglePin={vi.fn()}
@@ -132,6 +134,9 @@ describe('Module Detail Components & Helpers', () => {
 
       const card = container.querySelector<HTMLButtonElement>('button[aria-label="Open notebook Design Specifications"]')!;
       expect(card).not.toBeNull();
+
+      await act(async () => card.focus());
+      expect(onPrefetch).toHaveBeenCalledWith('test-note-1');
 
       await act(async () => {
         card.click();
@@ -166,7 +171,7 @@ describe('Module Detail Components & Helpers', () => {
         expect(action).toBeDefined();
         await act(async () => action!.click());
         expect(callback).toHaveBeenCalledExactlyOnceWith(notebook);
-        expect(container.querySelector('[role="menu"]')).toBeNull();
+        expect(container.querySelector('[role="menu"]')?.getAttribute('aria-hidden')).toBe('true');
       }
 
       expect(handlers.onOpen).not.toHaveBeenCalled();
@@ -200,7 +205,7 @@ describe('Module Detail Components & Helpers', () => {
       await press('End');
       expect(document.activeElement?.textContent).toBe('Delete notebook');
       await press('Escape');
-      expect(container.querySelector('[role="menu"]')).toBeNull();
+      expect(container.querySelector('[role="menu"]')?.getAttribute('aria-hidden')).toBe('true');
       expect(document.activeElement).toBe(trigger);
       expect(onOpen).not.toHaveBeenCalled();
     });

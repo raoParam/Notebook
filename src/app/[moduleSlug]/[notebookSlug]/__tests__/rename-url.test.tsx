@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { db } from '@/lib/db';
 import { createModule, createNotebookInModule } from '@/lib/workspace';
+import type { Notebook } from '@/types/workspace';
 import NestedEditorPage from '../page';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -75,6 +76,58 @@ it('replaces the editor URL after autosave and reopens the same notebook from th
   } finally {
     await act(async () => root.unmount());
     container.remove();
+    localStorage.clear();
+    await db.delete();
+  }
+});
+
+it('renders a fully loaded notebook while sidebar siblings are still loading', async () => {
+  await db.open();
+  const mod = await createModule({ name: 'Fast Route' });
+  const notebook = await createNotebookInModule(mod.id, {
+    title: 'Ready Immediately',
+    content: 'Complete note content',
+  });
+  const workspace = await import('@/lib/workspace');
+  let resolveSiblings!: (notes: Notebook[]) => void;
+  let siblingsLoaded = false;
+  const siblingsPromise = new Promise<Notebook[]>((resolve) => {
+    resolveSiblings = (notes) => {
+      siblingsLoaded = true;
+      resolve(notes);
+    };
+  });
+  const loadSiblings = vi
+    .spyOn(workspace, 'getNotebooksByModule')
+    .mockReturnValue(siblingsPromise);
+  window.history.replaceState(null, '', `/${mod.slug}/${notebook.id}`);
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  const startedAt = performance.now();
+
+  try {
+    await act(async () => root.render(<NestedEditorPage />));
+    await vi.waitFor(async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(container.querySelector<HTMLInputElement>('input.note-title-input')?.value).toBe(
+        'Ready Immediately'
+      );
+    });
+
+    expect(performance.now() - startedAt).toBeLessThan(400);
+    expect(loadSiblings).toHaveBeenCalledOnce();
+    expect(siblingsLoaded).toBe(false);
+  } finally {
+    resolveSiblings([notebook]);
+    await act(async () => {
+      await siblingsPromise;
+      root.unmount();
+    });
+    container.remove();
+    loadSiblings.mockRestore();
     localStorage.clear();
     await db.delete();
   }

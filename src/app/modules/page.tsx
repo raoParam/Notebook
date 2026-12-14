@@ -138,6 +138,14 @@ export default function ModulesPage() {
     [router]
   );
 
+  const handlePrefetchModule = useCallback(
+    (module: Module) => {
+      const targetSlug = module.slug || module.id;
+      router.prefetch(`/${targetSlug}`);
+    },
+    [router]
+  );
+
   // Create module action
   const handleCreateModule = async (data: {
     name: string;
@@ -345,6 +353,7 @@ export default function ModulesPage() {
                         variant="compact"
                         isOpening={showOpeningFeedback && openingModuleId === mod.id}
                         onOpen={handleOpenModule}
+                        onPrefetch={handlePrefetchModule}
                         onRename={(m) => setModuleToRename(m)}
                         onToggleArchive={handleToggleArchive}
                         onDelete={(m) => setModuleToDelete(m)}
@@ -453,6 +462,7 @@ export default function ModulesPage() {
                         variant="standard"
                         isOpening={showOpeningFeedback && openingModuleId === mod.id}
                         onOpen={handleOpenModule}
+                        onPrefetch={handlePrefetchModule}
                         onRename={(m) => setModuleToRename(m)}
                         onToggleArchive={handleToggleArchive}
                         onDelete={(m) => setModuleToDelete(m)}

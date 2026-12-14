@@ -209,6 +209,33 @@ describe('UI Foundation Components', () => {
       const dialog = document.body.querySelector('[role="dialog"]');
       expect(dialog).toBeNull();
     });
+
+    it('keeps the dialog mounted until its exit transition completes', async () => {
+      vi.useFakeTimers();
+      function Harness() {
+        const [isOpen, setIsOpen] = React.useState(true);
+        return (
+          <Dialog isOpen={isOpen} onClose={() => setIsOpen(false)} title="Animated">
+            <p>Dialog content</p>
+          </Dialog>
+        );
+      }
+
+      try {
+        await renderElement(<Harness />);
+        await act(async () => {
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        });
+        expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(140);
+        });
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe('Dropdown', () => {

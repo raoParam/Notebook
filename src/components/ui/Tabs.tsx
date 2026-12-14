@@ -100,7 +100,8 @@ export function Tabs({
       opacity: item.disabled ? 0.5 : 1,
       userSelect: 'none',
       whiteSpace: 'nowrap',
-      transition: 'all 0.15s ease',
+      transition:
+        'color var(--motion-fast, 120ms) var(--ease-standard, ease), background-color var(--motion-fast, 120ms) var(--ease-standard, ease), border-color var(--motion-fast, 120ms) var(--ease-standard, ease), box-shadow var(--motion-fast, 120ms) var(--ease-standard, ease)',
     };
 
     switch (variant) {
@@ -159,7 +160,7 @@ export function Tabs({
                 if (!item.disabled) onChange(item.id);
               }}
               onKeyDown={(e) => handleKeyDown(e, index)}
-              className="nb-focus-ring nb-touch-target"
+              className="nb-focus-ring nb-touch-target nb-interactive-control"
               style={getTabStyle(item, isActive)}
             >
               {item.icon && (

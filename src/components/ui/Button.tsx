@@ -118,7 +118,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     opacity: isDisabled ? 0.6 : 1,
     userSelect: 'none',
     whiteSpace: 'nowrap',
-    transition: 'background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease',
+    transition:
+      'background-color var(--motion-fast, 120ms) var(--ease-standard, ease), border-color var(--motion-fast, 120ms) var(--ease-standard, ease), color var(--motion-fast, 120ms) var(--ease-standard, ease), opacity var(--motion-fast, 120ms) var(--ease-standard, ease), transform var(--motion-fast, 120ms) var(--ease-standard, ease)',
     ...sizeStyles[size],
     ...getVariantStyles(),
     ...style,
@@ -133,7 +134,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         disabled={isDisabled}
         aria-busy={isLoading ? true : undefined}
         aria-disabled={isDisabled ? true : undefined}
-        className={`nb-focus-ring ${className}`.trim()}
+        className={`nb-focus-ring nb-interactive-control ${className}`.trim()}
         style={combinedStyles}
         onMouseEnter={(e) => {
           setHovered(true);

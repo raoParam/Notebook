@@ -127,6 +127,13 @@ export default function ModuleDetailPage({ params }: PageProps) {
     router.push(`/${modSlug}/${nbSlug}`);
   };
 
+  const handlePrefetchNotebook = (notebookId: string) => {
+    const target = notebooks.find((item) => item.id === notebookId);
+    if (!target) return;
+    const modSlug = module?.slug || module?.id || decodedSlug;
+    router.prefetch(`/${modSlug}/${getNotebookSlug(target)}`);
+  };
+
   const handleCreateNotebook = async (title: string) => {
     if (!module || isCreatingNotebook) return;
     setIsCreatingNotebook(true);
@@ -359,6 +366,7 @@ export default function ModuleDetailPage({ params }: PageProps) {
                 notebook={notebook}
                 isOpening={showOpeningFeedback && openingNotebookId === notebook.id}
                 onOpen={handleOpenNotebook}
+                onPrefetch={handlePrefetchNotebook}
                 onRename={(note) => setRenamingNotebook(note)}
                 onMove={(note) => setMovingNotebook(note)}
                 onTogglePin={handleTogglePin}

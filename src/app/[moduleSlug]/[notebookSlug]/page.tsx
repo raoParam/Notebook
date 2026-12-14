@@ -16,6 +16,7 @@ import { useSync } from '@/hooks/useSync';
 import { EditorHeader } from '@/components/editor/EditorHeader';
 import { EditorSidebar } from '@/components/editor/EditorSidebar';
 import { Editor } from '@/components/Editor';
+import type { EditorSaveStatus } from '@/components/Editor';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { renderSafeMarkdown, resolveSafeAttachments } from '@/lib/markdown';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
@@ -47,6 +48,7 @@ export default function NestedEditorPage() {
   const [isCreatingNotebook, setIsCreatingNotebook] = useState(false);
   const [isNotFound, setIsNotFound] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | undefined>(undefined);
+  const [saveStatus, setSaveStatus] = useState<EditorSaveStatus>('saved');
   const showInitialSkeleton = useDelayedLoading(isLoading, 120);
   const showSwitchingIndicator = useDelayedLoading(isSwitching, 120);
 
@@ -109,11 +111,15 @@ export default function NestedEditorPage() {
       }
 
       try {
-        const { seedIfEmpty } = await import('@/lib/db');
-        await seedIfEmpty();
-
-        const { module: foundModule, notebook: foundNotebook } =
+        let { module: foundModule, notebook: foundNotebook } =
           await getModuleAndNotebookBySlugs(moduleSlug, notebookSlug);
+
+        if (!foundNotebook && !cancelled) {
+          const { seedIfEmpty } = await import('@/lib/db');
+          await seedIfEmpty();
+          ({ module: foundModule, notebook: foundNotebook } =
+            await getModuleAndNotebookBySlugs(moduleSlug, notebookSlug));
+        }
 
         if (cancelled) return;
 
@@ -126,29 +132,29 @@ export default function NestedEditorPage() {
         loadedRoute.current = { pathname, notebookId: foundNotebook.id, title: foundNotebook.title };
         setNotebook(foundNotebook);
         setLastSavedAt(foundNotebook.updatedAt);
+        setSaveStatus('saved');
         try {
           localStorage.setItem('nb-active-id', foundNotebook.id);
         } catch {}
 
-        if (foundModule) {
-          setModule(foundModule);
-          recordModuleOpen(foundModule.id);
-          const siblings = await getNotebooksByModule(foundModule.id, true);
-          if (cancelled) return;
-          setNotebooksInModule(siblings);
-        } else {
-          const defaultMod = await db.modules.get(foundNotebook.moduleId || DEFAULT_MODULE_ID);
-          if (cancelled) return;
-          if (defaultMod) {
-            setModule(defaultMod);
-            recordModuleOpen(defaultMod.id);
-            const siblings = await getNotebooksByModule(defaultMod.id, true);
-            if (cancelled) return;
-            setNotebooksInModule(siblings);
-          }
-        }
-
+        const resolvedModule =
+          foundModule || (await db.modules.get(foundNotebook.moduleId || DEFAULT_MODULE_ID));
+        if (cancelled) return;
+        setModule(resolvedModule || null);
         setIsNotFound(false);
+        setIsLoading(false);
+        setIsSwitching(false);
+
+        if (resolvedModule) {
+          recordModuleOpen(resolvedModule.id);
+          void getNotebooksByModule(resolvedModule.id, true)
+            .then((siblings) => {
+              if (!cancelled) setNotebooksInModule(siblings);
+            })
+            .catch((err) => {
+              console.error('Failed to load notebooks for editor sidebar:', err);
+            });
+        }
       } catch (err) {
         console.error('Failed to load notebook data:', err);
         if (!cancelled) setIsNotFound(true);
@@ -167,41 +173,53 @@ export default function NestedEditorPage() {
 
   // Handle Note Content or Title Updates
   const handleUpdate = useCallback(
-    (
+    async (
       patch: Partial<Pick<Note, 'title' | 'content' | 'attachments'>>,
       targetNoteId?: string
     ) => {
       const id = targetNoteId || notebook?.id;
       if (!id) return;
 
-      void updateNoteSafely(id, patch, db).then((result) => {
-        if (result.status === 'saved') {
-          notifyLocalNoteChange();
+      const result = await updateNoteSafely(id, patch, db);
+      if (result.status !== 'saved') {
+        throw new Error(`Notebook save was not persisted (${result.status}).`);
+      }
 
-          const route = loadedRoute.current;
-          const { pathname, search, hash } = window.location;
-          if (route?.notebookId === id && route.pathname === pathname) {
-            if (route.title !== result.note.title) {
-              const canonicalPath = `/${pathname.split('/')[1]}/${encodeURIComponent(getNotebookSlug(result.note))}`;
-              if (canonicalPath !== pathname) {
-                route.pathname = canonicalPath;
-                // Next.js integrates this replacement with its router while keeping the editor mounted.
-                window.history.replaceState(null, '', `${canonicalPath}${search}${hash}`);
-              }
-              route.title = result.note.title;
-            }
-            setNotebook(result.note);
-            setLastSavedAt(result.note.updatedAt);
+      try {
+        notifyLocalNoteChange();
+      } catch (err) {
+        console.error('Notebook saved, but local sync notification failed:', err);
+      }
+
+      const route = loadedRoute.current;
+      const { pathname, search, hash } = window.location;
+      if (route?.notebookId === id && route.pathname === pathname) {
+        if (route.title !== result.note.title) {
+          const canonicalPath = `/${pathname.split('/')[1]}/${encodeURIComponent(getNotebookSlug(result.note))}`;
+          if (canonicalPath !== pathname) {
+            route.pathname = canonicalPath;
+            // Next.js integrates this replacement with its router while keeping the editor mounted.
+            window.history.replaceState(null, '', `${canonicalPath}${search}${hash}`);
           }
-
-          // Update notebook in sibling list so sidebar displays updated title and timestamp
-          setNotebooksInModule((prev) =>
-            prev.map((n) => (n.id === id ? result.note : n))
-          );
+          route.title = result.note.title;
         }
-      });
+        setNotebook(result.note);
+        setLastSavedAt(result.note.updatedAt);
+      }
+
+      // Update notebook in sibling list so sidebar displays updated title and timestamp
+      setNotebooksInModule((prev) =>
+        prev.map((n) => (n.id === id ? result.note : n))
+      );
     },
     [notebook?.id, notifyLocalNoteChange]
+  );
+
+  const handleSaveStatusChange = useCallback(
+    (status: EditorSaveStatus, noteId: string) => {
+      if (notebook?.id === noteId) setSaveStatus(status);
+    },
+    [notebook?.id]
   );
 
   // Handle Notebook Selection from Sidebar
@@ -464,6 +482,7 @@ export default function NestedEditorPage() {
         onExportMd={handleExportMd}
         onImportMd={handleImportNote}
         lastSavedAt={lastSavedAt}
+        saveStatus={saveStatus}
       />
 
       {/* 2. Main Content Area: Sidebar + Editor */}
@@ -524,6 +543,7 @@ export default function NestedEditorPage() {
           <Editor
             note={notebook}
             onUpdate={handleUpdate}
+            onSaveStatusChange={handleSaveStatusChange}
             onImportNote={handleImportNote}
             onExportPdf={handleExportPdf}
             onExportMd={handleExportMd}
