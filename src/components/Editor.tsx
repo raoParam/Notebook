@@ -453,7 +453,7 @@ export function Editor({ note, onUpdate, onImportNote, onExportPdf, onExportMd }
                 background: mobileTab === tab ? 'var(--accent)' : 'var(--bg-sidebar)',
                 border: `1px solid ${mobileTab === tab ? 'var(--accent)' : 'var(--border)'}`,
                 borderRadius: 'var(--radius-sm)',
-                color: mobileTab === tab ? '#fff' : 'var(--ink-soft)',
+                color: mobileTab === tab ? 'var(--color-action-primary-text)' : 'var(--ink-soft)',
                 fontSize: 13,
                 fontWeight: 500,
                 cursor: 'pointer',

@@ -237,9 +237,9 @@ export function SettingsModal({
               justifyContent: 'space-between',
               background:
                 notification.type === 'success'
-                  ? 'rgba(34, 197, 94, 0.15)'
-                  : 'rgba(239, 68, 68, 0.15)',
-              color: notification.type === 'success' ? '#14532d' : '#991b1b',
+                  ? 'color-mix(in srgb, var(--success) 15%, transparent)'
+                  : 'color-mix(in srgb, var(--danger) 15%, transparent)',
+              color: notification.type === 'success' ? 'var(--success)' : 'var(--danger)',
               borderBottom: '1px solid var(--border)',
             }}
           >
@@ -250,7 +250,7 @@ export function SettingsModal({
                   height="18"
                   viewBox="0 0 24 24"
                   fill="none"
-                  stroke="#16a34a"
+                  stroke="currentColor"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 >
@@ -262,7 +262,7 @@ export function SettingsModal({
                   height="18"
                   viewBox="0 0 24 24"
                   fill="none"
-                  stroke="#dc2626"
+                  stroke="currentColor"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 >

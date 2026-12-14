@@ -6,25 +6,25 @@
 :root {
   color-scheme: light;
 
-  /* Paper palette — Warm Butter */
-  --bg-app: #FBF7E9;
-  --bg-paper: #FFFCF4;
-  --bg-sidebar: #F0EBDD;
-  --ink: #29251F;
-  --ink-soft: #625B4E;
-  --ink-muted: #837B6D;
-  --accent: #B96F4D;
-  --accent-soft: #CE8665;
-  --gold: #B28F50;
-  --border: #DED6C4;
+  /* Default Light Palette — Terracotta Studio */
+  --bg-app: #F6F0E8;
+  --bg-paper: #FCF9F6;
+  --bg-sidebar: #E5D8CB;
+  --ink: #272421;
+  --ink-soft: #655F5A;
+  --ink-muted: #847E78;
+  --accent: #B85C43;
+  --accent-soft: #A2513B;
+  --gold: #AE6D47;
+  --border: #CCC1B5;
   --danger: #B5382A;
   --danger-hover: #94271B;
-  --hover: #ECE5D5;
-  --success: #3B7652;
-  --warning: #956820;
-  --info: #5C6E64;
-  --code-bg: #28251F;
-  --code-ink: #FAF6EB;
+  --hover: #E1CEBE;
+  --success: #2E6F49;
+  --warning: #96651B;
+  --info: #3C6582;
+  --code-bg: #26221F;
+  --code-ink: #FAF8F5;
 
   /* Typography */
   --font: 'Inter', sans-serif;
@@ -90,28 +90,28 @@
 
 .dark {
   color-scheme: dark;
-  /* Ink palette — Neutral Near Black */
-  --bg-app: #101010;
-  --bg-paper: #191919;
-  --bg-sidebar: #202020;
-  --ink: #F4F0E8;
-  --ink-soft: #B5AEA3;
-  --ink-muted: #7E776E;
-  --accent: #C47755;
-  --accent-soft: #D58E6E;
-  --gold: #C2A46D;
-  --border: #343434;
-  --danger: #E08A7E;
-  --danger-hover: #EEA196;
-  --hover: #262626;
-  --success: #83B395;
-  --warning: #D5B16D;
-  --info: #A6B5A9;
-  --code-bg: #141414;
-  --code-ink: #F4F0E8;
+  /* Default Dark Palette — Terracotta Studio */
+  --bg-app: #171311;
+  --bg-paper: #201916;
+  --bg-sidebar: #30231F;
+  --ink: #E3DFDA;
+  --ink-soft: #A9A49F;
+  --ink-muted: #89847F;
+  --accent: #E17B5B;
+  --accent-soft: #E58D72;
+  --gold: #DB9769;
+  --border: #4D413D;
+  --danger: #E58A7E;
+  --danger-hover: #F1A398;
+  --hover: #452E26;
+  --success: #7CC292;
+  --warning: #DFB468;
+  --info: #8CB4CC;
+  --code-bg: #110E0C;
+  --code-ink: #E3DFDA;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
   --shadow: 0 12px 28px rgb(0 0 0 / 45%);
-  --color-action-primary-text: #FFFFFF;
+  --color-action-primary-text: #141312;
 }
 
 @media (prefers-reduced-motion: reduce) {

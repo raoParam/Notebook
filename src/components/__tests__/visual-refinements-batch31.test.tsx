@@ -2,7 +2,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PAPER_COLORS, INK_COLORS, THEME_PRESETS } from '@/design-system/theme';
+import { LEGACY_THEME_FALLBACKS, THEME_PRESETS, resolveThemeId } from '@/design-system/theme';
 import { EditorSidebar } from '@/components/editor/EditorSidebar';
 import { ModulesHeader } from '@/components/modules/ModulesHeader';
 import { ModuleHeader } from '@/components/module-detail/ModuleHeader';
@@ -21,30 +21,13 @@ vi.mock('next/navigation', () => ({
 }));
 
 describe('Hydrogen 4 Visual Refinement (Batch 3.1) — Palettes', () => {
-  it('defines the Paper Warm Butter palette matching requirements', () => {
-    expect(PAPER_COLORS.bgApp).toBe('#FBF7E9');
-    expect(PAPER_COLORS.bgPaper).toBe('#FFFCF4');
-    expect(PAPER_COLORS.bgSidebar).toBe('#F0EBDD');
-    expect(PAPER_COLORS.ink).toBe('#29251F');
-    expect(PAPER_COLORS.inkSoft).toBe('#625B4E');
-    expect(PAPER_COLORS.border).toBe('#DED6C4');
-    expect(PAPER_COLORS.accent).toBe('#B96F4D');
-
-    expect(THEME_PRESETS.paper.colors).toEqual(PAPER_COLORS);
-    expect(THEME_PRESETS.paper.isDark).toBe(false);
-  });
-
-  it('defines the Ink Neutral Near Black palette matching requirements', () => {
-    expect(INK_COLORS.bgApp).toBe('#101010');
-    expect(INK_COLORS.bgPaper).toBe('#191919');
-    expect(INK_COLORS.bgSidebar).toBe('#202020');
-    expect(INK_COLORS.ink).toBe('#F4F0E8');
-    expect(INK_COLORS.inkSoft).toBe('#B5AEA3');
-    expect(INK_COLORS.border).toBe('#343434');
-    expect(INK_COLORS.accent).toBe('#C47755');
-
-    expect(THEME_PRESETS.ink.colors).toEqual(INK_COLORS);
-    expect(THEME_PRESETS.ink.isDark).toBe(true);
+  it('migrates legacy Paper and Ink IDs safely to Terracotta Studio Light/Dark', () => {
+    expect(LEGACY_THEME_FALLBACKS.paper).toBe('terracotta-light');
+    expect(LEGACY_THEME_FALLBACKS.ink).toBe('terracotta-dark');
+    expect(resolveThemeId('paper')).toBe('terracotta-light');
+    expect(resolveThemeId('ink')).toBe('terracotta-dark');
+    expect(THEME_PRESETS['terracotta-light'].isDark).toBe(false);
+    expect(THEME_PRESETS['terracotta-dark'].isDark).toBe(true);
   });
 });
 

@@ -160,7 +160,7 @@ export function ToolPalette({ tool, onSelectTool }: ToolPaletteProps) {
               borderRadius: 8,
               border: 'none',
               background: active ? 'var(--accent)' : 'transparent',
-              color: active ? '#ffffff' : 'var(--ink)',
+              color: active ? 'var(--color-action-primary-text)' : 'var(--ink)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',

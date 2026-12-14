@@ -43,10 +43,10 @@ export function SyncButton({ syncStatus, connectedCount, onSync }: SyncButtonPro
         }
         style={{
           padding: '7px 14px',
-          background: isDone ? '#22c55e' : isError ? 'var(--danger)' : 'var(--bg-sidebar)',
-          border: `1px solid ${isDone ? '#22c55e' : isError ? 'var(--danger)' : 'var(--border)'}`,
+          background: isDone ? 'var(--success)' : isError ? 'var(--danger)' : 'var(--bg-sidebar)',
+          border: `1px solid ${isDone ? 'var(--success)' : isError ? 'var(--danger)' : 'var(--border)'}`,
           borderRadius: 'var(--radius-sm)',
-          color: isDone || isError ? '#fff' : 'var(--ink-soft)',
+          color: isDone || isError ? 'var(--color-action-primary-text)' : 'var(--ink-soft)',
           fontSize: 13,
           fontWeight: 500,
           cursor: isBusy ? 'not-allowed' : 'pointer',
@@ -100,7 +100,7 @@ export function SyncButton({ syncStatus, connectedCount, onSync }: SyncButtonPro
               width: 8,
               height: 8,
               borderRadius: '50%',
-              background: '#22c55e',
+              background: 'var(--success)',
               border: '1.5px solid var(--bg-paper)',
             }}
           />

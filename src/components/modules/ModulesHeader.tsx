@@ -62,7 +62,7 @@ export function ModulesHeader({
               height: 30,
               borderRadius: 'var(--radius-control)',
               background: 'var(--accent)',
-              color: '#ffffff',
+              color: 'var(--color-action-primary-text)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

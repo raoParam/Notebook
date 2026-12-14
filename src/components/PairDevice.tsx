@@ -170,12 +170,19 @@ export function PairDevice({
                               width: 7,
                               height: 7,
                               borderRadius: '50%',
-                              background: isConnected ? '#22c55e' : 'var(--gold)',
+                              background: isConnected ? 'var(--success)' : 'var(--gold)',
                               flexShrink: 0,
                             }}
                           />
                           <span style={{ fontSize: 13, fontWeight: 500 }}>{p.label}</span>
-                          <span style={{ fontSize: 11, color: isConnected ? '#22c55e' : 'var(--ink-soft)' }}>
+                          <span
+                            style={{
+                              fontSize: 11,
+                              color: isConnected
+                                ? 'color-mix(in srgb, var(--success) 75%, var(--ink))'
+                                : 'var(--ink-soft)',
+                            }}
+                          >
                             ({isConnected ? 'Online' : 'Waiting for connection'})
                           </span>
                         </div>
@@ -237,7 +244,7 @@ export function PairDevice({
                 autoFocus
               />
             </label>
-            {msg && <p style={{ fontSize: 12, color: msg.includes('saved') ? '#22c55e' : 'var(--danger)' }}>{msg}</p>}
+            {msg && <p style={{ fontSize: 12, color: msg.includes('saved') ? 'var(--success)' : 'var(--danger)' }}>{msg}</p>}
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => switchView('menu')} style={cancelBtnStyle}>Back</button>
               <button onClick={handleSaveGenerated} disabled={loading} style={primaryBtnStyle}>
@@ -273,7 +280,7 @@ export function PairDevice({
                 style={inputStyle}
               />
             </label>
-            {msg && <p style={{ fontSize: 12, color: msg.includes('saved') || msg.includes('Connected') ? '#22c55e' : 'var(--danger)' }}>{msg}</p>}
+            {msg && <p style={{ fontSize: 12, color: msg.includes('saved') || msg.includes('Connected') ? 'var(--success)' : 'var(--danger)' }}>{msg}</p>}
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => switchView('menu')} style={cancelBtnStyle}>Back</button>
               <button onClick={handleEnterCode} disabled={loading} style={primaryBtnStyle}>

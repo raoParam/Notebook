@@ -24,11 +24,11 @@ const RELATION_META: Record<
   PeerNoteRelation,
   { label: string; bg: string; color: string }
 > = {
-  new: { label: 'New', bg: 'rgba(34, 197, 94, 0.14)', color: '#15803d' },
-  updated: { label: 'Updated', bg: 'rgba(59, 130, 246, 0.14)', color: '#1d4ed8' },
-  identical: { label: 'Identical', bg: 'rgba(148, 163, 184, 0.16)', color: 'var(--ink-muted)' },
-  'local-newer': { label: 'Local newer', bg: 'rgba(245, 158, 11, 0.16)', color: '#b45309' },
-  conflict: { label: 'Conflict', bg: 'rgba(239, 68, 68, 0.14)', color: 'var(--danger)' },
+  new: { label: 'New', bg: 'color-mix(in srgb, var(--success) 14%, transparent)', color: 'var(--success)' },
+  updated: { label: 'Updated', bg: 'color-mix(in srgb, var(--info) 14%, transparent)', color: 'var(--info)' },
+  identical: { label: 'Identical', bg: 'var(--hover)', color: 'var(--ink-muted)' },
+  'local-newer': { label: 'Local newer', bg: 'color-mix(in srgb, var(--warning) 16%, transparent)', color: 'var(--warning)' },
+  conflict: { label: 'Conflict', bg: 'color-mix(in srgb, var(--danger) 14%, transparent)', color: 'var(--danger)' },
 };
 
 function formatDateTime(iso: string): string {
@@ -295,8 +295,10 @@ export function SyncDialog({
                   fontWeight: 600,
                   padding: '3px 8px',
                   borderRadius: 999,
-                  background: isPeerOnline ? 'rgba(34, 197, 94, 0.14)' : 'rgba(148, 163, 184, 0.16)',
-                  color: isPeerOnline ? '#15803d' : 'var(--ink-muted)',
+                  background: isPeerOnline
+                    ? 'color-mix(in srgb, var(--success) 14%, transparent)'
+                    : 'var(--hover)',
+                  color: isPeerOnline ? 'var(--success)' : 'var(--ink-muted)',
                 }}
               >
                 {isPeerOnline ? 'Online' : 'Offline'}
@@ -343,13 +345,13 @@ export function SyncDialog({
                   border: '1px solid var(--border)',
                   background:
                     syncStatus.stage === 'done'
-                      ? 'rgba(34, 197, 94, 0.12)'
+                      ? 'color-mix(in srgb, var(--success) 12%, transparent)'
                       : syncStatus.stage === 'error'
-                      ? 'rgba(239, 68, 68, 0.12)'
+                      ? 'color-mix(in srgb, var(--danger) 12%, transparent)'
                       : 'var(--bg-app)',
                   color:
                     syncStatus.stage === 'done'
-                      ? '#15803d'
+                      ? 'var(--success)'
                       : syncStatus.stage === 'error'
                       ? 'var(--danger)'
                       : 'var(--ink-soft)',

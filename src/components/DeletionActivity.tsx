@@ -14,23 +14,23 @@ const STATUS_META: Record<
   accepted: {
     label: 'Confirmed',
     description: 'Deletion confirmed on this device',
-    dotColor: '#16a34a',
+    dotColor: 'var(--success)',
     textColor: 'var(--ink)',
-    bg: 'rgba(34, 197, 94, 0.14)',
+    bg: 'color-mix(in srgb, var(--success) 14%, transparent)',
   },
   failed: {
     label: 'Not confirmed',
     description: 'Deletion not confirmed; device may still have a copy',
     dotColor: 'var(--danger)',
     textColor: 'var(--danger)',
-    bg: 'rgba(239, 68, 68, 0.12)',
+    bg: 'color-mix(in srgb, var(--danger) 12%, transparent)',
   },
   superseded: {
     label: 'Newer copy kept',
     description: 'A newer version existed; that copy was kept',
-    dotColor: 'var(--gold)',
+    dotColor: 'var(--warning)',
     textColor: 'var(--ink)',
-    bg: 'rgba(245, 158, 11, 0.15)',
+    bg: 'color-mix(in srgb, var(--warning) 15%, transparent)',
   },
   pending: {
     label: 'Pending',

@@ -1120,7 +1120,7 @@ export function DrawingCanvas({ onInsert, onClose }: DrawingCanvasProps) {
                       borderRadius: '50%',
                       border: '1px solid var(--border)',
                       background: showMobileHelp ? 'var(--accent)' : 'var(--bg-paper)',
-                      color: showMobileHelp ? '#ffffff' : 'var(--ink-soft)',
+                      color: showMobileHelp ? 'var(--color-action-primary-text)' : 'var(--ink-soft)',
                       fontSize: 14,
                       fontWeight: 700,
                       cursor: 'pointer',

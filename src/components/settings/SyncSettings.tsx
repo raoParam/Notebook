@@ -102,7 +102,7 @@ export function SyncSettings({
               padding: '7px 14px',
               fontSize: 12.5,
               fontWeight: 600,
-              color: '#FFFFFF',
+              color: 'var(--color-action-primary-text)',
               background: 'var(--accent)',
               border: 'none',
               borderRadius: 'var(--radius-sm)',
@@ -174,7 +174,7 @@ export function SyncSettings({
                           width: 8,
                           height: 8,
                           borderRadius: '50%',
-                          background: isOnline ? '#22c55e' : 'var(--gold)',
+                          background: isOnline ? 'var(--success)' : 'var(--gold)',
                           flexShrink: 0,
                         }}
                         aria-hidden="true"
@@ -313,7 +313,7 @@ export function SyncSettings({
               width: 20,
               height: 20,
               borderRadius: '50%',
-              background: '#ffffff',
+              background: autoSyncEnabled ? 'var(--color-action-primary-text)' : '#ffffff',
               boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
               transition: 'left 0.15s ease',
             }}

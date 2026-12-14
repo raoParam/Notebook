@@ -1,10 +1,18 @@
 import React from 'react';
 import {
+  DEFAULT_THEME_FAMILY,
+  THEME_FAMILIES,
   THEME_PRESETS,
   type BuiltInThemeId,
   type CustomTheme,
   type ThemeColors,
-} from '@/components/ThemeProvider';
+  type ThemeMode,
+} from '@/design-system/theme';
+import {
+  parseBuiltInThemeId,
+  resolveThemeId,
+} from '@/design-system/theme';
+import { isColorDark } from '@/design-system/color-validator';
 import { FontSettings } from './FontSettings';
 import {
   activeBadgeStyle,
@@ -57,53 +65,181 @@ export function AppearanceSettings({
   onExportJSON,
   onSaveTheme,
 }: AppearanceSettingsProps) {
+  const resolvedThemeId = resolveThemeId(themeId);
+  const parsedBuiltIn = parseBuiltInThemeId(resolvedThemeId);
+  const activeSavedCustom = savedCustomThemes.find((t) => t.id === resolvedThemeId);
+  const activeMode: ThemeMode = parsedBuiltIn
+    ? parsedBuiltIn.mode
+    : activeSavedCustom
+    ? activeSavedCustom.isDark
+      ? 'dark'
+      : 'light'
+    : isColorDark(activeColors.bgApp)
+    ? 'dark'
+    : 'light';
+  const activeFamilyId = parsedBuiltIn?.familyId ?? null;
+  const activeLabel = parsedBuiltIn
+    ? `${THEME_PRESETS[resolvedThemeId as BuiltInThemeId].name} · ${activeMode === 'dark' ? 'Dark' : 'Light'}`
+    : activeSavedCustom
+    ? `${activeSavedCustom.name} · Custom`
+    : 'Custom Draft';
+
+  const handleModeChange = (nextMode: ThemeMode) => {
+    const targetFamily = activeFamilyId ?? DEFAULT_THEME_FAMILY;
+    onSelectTheme(`${targetFamily}-${nextMode}`);
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-      {/* ── Section 1: Default Themes ── */}
+      {/* ── Section 1: Theme Presets (12 Families × Light/Dark) ── */}
       <div>
-        <h3 style={sectionTitleStyle}>Default Themes</h3>
-        <p style={sectionDescStyle}>
-          Choose from built-in curated color palettes for the application.
-        </p>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <div>
+            <h3 style={sectionTitleStyle}>Theme Presets</h3>
+            <p style={{ ...sectionDescStyle, marginBottom: 0 }}>
+              12 curated palettes in Light &amp; Dark modes. Active:{' '}
+              <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{activeLabel}</strong>
+            </p>
+          </div>
+
+          {/* Light / Dark Mode Selector */}
+          <div
+            role="group"
+            aria-label="Theme mode"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: 3,
+              gap: 3,
+              borderRadius: 'var(--radius-control)',
+              background: 'var(--bg-sidebar)',
+              border: '1px solid var(--border)',
+              flexShrink: 0,
+            }}
+          >
+            {(['light', 'dark'] as const).map((mode) => {
+              const isModeActive = activeMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={isModeActive}
+                  onClick={() => handleModeChange(mode)}
+                  style={{
+                    minHeight: 32,
+                    padding: '4px 12px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: 'none',
+                    background: isModeActive ? 'var(--bg-paper)' : 'transparent',
+                    color: isModeActive ? 'var(--ink)' : 'var(--ink-soft)',
+                    fontSize: 12.5,
+                    fontWeight: isModeActive ? 600 : 500,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    boxShadow: isModeActive ? 'var(--shadow-sm)' : 'none',
+                    transition: 'background-color 0.15s ease, color 0.15s ease',
+                  }}
+                >
+                  {mode === 'light' ? (
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <circle cx="12" cy="12" r="4" />
+                      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+                    </svg>
+                  ) : (
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                    </svg>
+                  )}
+                  <span>{mode === 'light' ? 'Light' : 'Dark'}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         <div
           className="theme-presets-grid"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
-            gap: 12,
-            marginTop: 12,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))',
+            gap: 10,
+            marginTop: 14,
           }}
         >
-          {(Object.keys(THEME_PRESETS) as BuiltInThemeId[]).map((key) => {
-            const preset = THEME_PRESETS[key];
-            const isSelected = themeId === key;
+          {THEME_FAMILIES.map((family) => {
+            const presetId: BuiltInThemeId = `${family.id}-${activeMode}`;
+            const preset = THEME_PRESETS[presetId];
+            const isSelected = resolvedThemeId === presetId;
+
             return (
-              <div
-                key={key}
-                onClick={() => onSelectTheme(key)}
+              <button
+                key={family.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onSelectTheme(presetId)}
                 style={{
-                  padding: '10px 12px',
+                  textAlign: 'left',
+                  padding: '10px 11px',
                   borderRadius: 'var(--radius)',
-                  border: `2px solid ${isSelected ? 'var(--accent)' : 'var(--border)'}`,
+                  border: `2px solid ${isSelected ? preset.colors.accent : preset.colors.border}`,
                   background: preset.colors.bgPaper,
                   cursor: 'pointer',
-                  transition: 'all 0.15s ease',
+                  transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: 8,
                   boxShadow: isSelected ? 'var(--shadow-sm)' : 'none',
+                  width: '100%',
                 }}
               >
+                {/* 60-30-10 Visual Color Preview Bar */}
+                <div
+                  aria-hidden="true"
+                  style={{
+                    display: 'flex',
+                    height: 22,
+                    width: '100%',
+                    borderRadius: 'var(--radius-sm)',
+                    overflow: 'hidden',
+                    border: `1px solid ${preset.colors.border}`,
+                  }}
+                >
+                  <div style={{ flex: 6, background: preset.colors.bgApp }} />
+                  <div style={{ flex: 3, background: preset.colors.bgSidebar }} />
+                  <div style={{ flex: 1, background: preset.colors.accent }} />
+                </div>
+
                 <div
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: 6,
+                    width: '100%',
                   }}
                 >
-                  <span style={{ fontSize: 13, fontWeight: 600, color: preset.colors.ink }}>
-                    {preset.name}
+                  <span
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      color: preset.colors.ink,
+                      lineHeight: 1.25,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {family.name}
                   </span>
                   {isSelected && (
                     <svg
@@ -111,17 +247,16 @@ export function AppearanceSettings({
                       height="14"
                       viewBox="0 0 24 24"
                       fill="none"
-                      stroke="var(--accent)"
+                      stroke={preset.colors.accent}
                       strokeWidth="3"
                       strokeLinecap="round"
+                      style={{ flexShrink: 0 }}
                     >
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                   )}
                 </div>
-
-                <ThemeSwatches colors={preset.colors} />
-              </div>
+              </button>
             );
           })}
         </div>
@@ -529,7 +664,7 @@ export function AppearanceSettings({
               padding: '8px 18px',
               fontSize: 13,
               fontWeight: 600,
-              color: '#FFFFFF',
+              color: 'var(--color-action-primary-text)',
               background: 'var(--accent)',
               border: 'none',
               borderRadius: 'var(--radius-sm)',

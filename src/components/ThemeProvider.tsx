@@ -4,22 +4,32 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   BuiltInThemeId,
   CustomTheme,
+  DEFAULT_DARK_THEME_ID,
+  DEFAULT_LIGHT_THEME_ID,
+  DerivedThemeTokens,
   INK_COLORS,
   LEGACY_THEME_FALLBACKS,
   PAPER_COLORS,
   THEME_COLOR_VARS,
+  THEME_FAMILIES,
   THEME_PRESETS,
   ThemeColors,
+  ThemeFamilyId,
+  ThemeMode,
+  pickContrastText,
   resolveThemeId,
 } from '@/design-system/theme';
 import { isColorDark, isValidColorValue } from '@/design-system/color-validator';
 
-export type { BuiltInThemeId, CustomTheme, ThemeColors };
+export type { BuiltInThemeId, CustomTheme, DerivedThemeTokens, ThemeColors, ThemeFamilyId, ThemeMode };
 export {
+  DEFAULT_DARK_THEME_ID,
+  DEFAULT_LIGHT_THEME_ID,
   INK_COLORS,
   LEGACY_THEME_FALLBACKS,
   PAPER_COLORS,
   THEME_COLOR_VARS,
+  THEME_FAMILIES,
   THEME_PRESETS,
   resolveThemeId,
 };
@@ -97,7 +107,7 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType>({
-  themeId: 'paper',
+  themeId: DEFAULT_LIGHT_THEME_ID,
   activeColors: PAPER_COLORS,
   customColors: PAPER_COLORS,
   customThemeName: 'My Custom Theme',
@@ -117,31 +127,45 @@ const ThemeContext = createContext<ThemeContextType>({
 });
 
 /**
- * Applies theme colors to the document root element.
- * For built-in themes (paper/ink), inline style overrides are removed so tokens.css
- * remains the centralized single source of truth.
- * For custom themes, individual CSS variables are set on the document element.
+ * Applies theme colors and derived semantic tokens to the document root element.
  */
-function applyColorsToDOM(colors: ThemeColors, isDark: boolean, isBuiltIn: boolean = false) {
+function applyColorsToDOM(
+  colors: ThemeColors,
+  isDark: boolean,
+  derived?: DerivedThemeTokens
+) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
 
-  if (isBuiltIn) {
-    // Clear inline property overrides so tokens.css controls the presentation
-    (Object.values(THEME_COLOR_VARS) as string[]).forEach((cssVar) => {
-      root.style.removeProperty(cssVar);
-    });
-    root.style.removeProperty('--color-action-primary-text');
+  (Object.entries(THEME_COLOR_VARS) as [keyof ThemeColors, string][]).forEach(([key, cssVar]) => {
+    const value = colors[key];
+    if (isValidColorValue(value)) {
+      root.style.setProperty(cssVar, value);
+    }
+  });
+
+  if (derived) {
+    root.style.setProperty('--danger-hover', derived.dangerHover);
+    root.style.setProperty('--success', derived.success);
+    root.style.setProperty('--warning', derived.warning);
+    root.style.setProperty('--info', derived.info);
+    root.style.setProperty('--code-bg', derived.codeBg);
+    root.style.setProperty('--code-ink', derived.codeInk);
+    root.style.setProperty('--color-action-primary-text', derived.accentText);
   } else {
-    // Apply each custom color to its respective CSS variable
-    (Object.entries(THEME_COLOR_VARS) as [keyof ThemeColors, string][]).forEach(([key, cssVar]) => {
-      const value = colors[key];
-      if (isValidColorValue(value)) {
-        root.style.setProperty(cssVar, value);
-      }
-    });
-    // Set contrast text for primary button
-    root.style.setProperty('--color-action-primary-text', '#FFFFFF');
+    const fallbackPreset = isDark
+      ? THEME_PRESETS[DEFAULT_DARK_THEME_ID]
+      : THEME_PRESETS[DEFAULT_LIGHT_THEME_ID];
+    root.style.setProperty('--danger-hover', fallbackPreset.derived.dangerHover);
+    root.style.setProperty('--success', fallbackPreset.derived.success);
+    root.style.setProperty('--warning', fallbackPreset.derived.warning);
+    root.style.setProperty('--info', fallbackPreset.derived.info);
+    root.style.setProperty('--code-bg', fallbackPreset.derived.codeBg);
+    root.style.setProperty('--code-ink', fallbackPreset.derived.codeInk);
+    root.style.setProperty(
+      '--color-action-primary-text',
+      isValidColorValue(colors.accent) ? pickContrastText(colors.accent) : '#FFFFFF'
+    );
   }
 
   root.classList.toggle('dark', isDark);
@@ -171,43 +195,58 @@ function applyFontsToDOM(fonts: FontSettings) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [themeId, setThemeId] = useState<string>('paper');
+  const [themeId, setThemeId] = useState<string>(DEFAULT_LIGHT_THEME_ID);
   const [savedCustomThemes, setSavedCustomThemes] = useState<CustomTheme[]>([]);
   const [customColors, setCustomColors] = useState<ThemeColors>(PAPER_COLORS);
   const [customThemeName, setCustomThemeName] = useState<string>('My Custom Theme');
   const [fonts, setFonts] = useState<FontSettings>(DEFAULT_FONTS);
 
   /**
-   * Helper to retrieve colors, dark state, and built-in status for any theme ID.
-   * Gracefully resolves legacy IDs (light/dark/ocean/etc.).
+   * Helper to retrieve colors, dark state, and derived tokens for any theme ID.
+   * Gracefully resolves legacy IDs (paper/ink/light/dark/ocean/etc.).
    */
   const getThemeData = (
     id: string,
     currentCustomColors: ThemeColors,
     customList: CustomTheme[]
-  ): { colors: ThemeColors; isDark: boolean; isBuiltIn: boolean; resolvedId: string } => {
+  ): {
+    colors: ThemeColors;
+    isDark: boolean;
+    derived?: DerivedThemeTokens;
+    resolvedId: string;
+  } => {
     const resolved = resolveThemeId(id);
 
     if (resolved === 'custom-draft') {
       return {
         colors: currentCustomColors,
         isDark: isColorDark(currentCustomColors.bgApp),
-        isBuiltIn: false,
         resolvedId: 'custom-draft',
       };
     }
 
     const saved = customList.find((t) => t.id === resolved);
     if (saved) {
-      return { colors: saved.colors, isDark: saved.isDark, isBuiltIn: false, resolvedId: saved.id };
+      return { colors: saved.colors, isDark: saved.isDark, resolvedId: saved.id };
     }
 
-    if (resolved === 'ink') {
-      return { colors: INK_COLORS, isDark: true, isBuiltIn: true, resolvedId: 'ink' };
+    const preset = THEME_PRESETS[resolved as BuiltInThemeId];
+    if (preset) {
+      return {
+        colors: preset.colors,
+        isDark: preset.isDark,
+        derived: preset.derived,
+        resolvedId: preset.id,
+      };
     }
 
-    // Default to paper
-    return { colors: PAPER_COLORS, isDark: false, isBuiltIn: true, resolvedId: 'paper' };
+    const fallback = THEME_PRESETS[DEFAULT_LIGHT_THEME_ID];
+    return {
+      colors: fallback.colors,
+      isDark: fallback.isDark,
+      derived: fallback.derived,
+      resolvedId: fallback.id,
+    };
   };
 
   useEffect(() => {
@@ -216,7 +255,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     queueMicrotask(() => {
       if (cancelled) return;
       try {
-        const rawSavedThemeId = localStorage.getItem('nb-theme-id') || 'paper';
+        const storedThemeId = localStorage.getItem('nb-theme-id');
+        const prefersDark =
+          typeof window !== 'undefined' &&
+          window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+        const rawSavedThemeId =
+          storedThemeId || (prefersDark ? DEFAULT_DARK_THEME_ID : DEFAULT_LIGHT_THEME_ID);
         const savedCustomColors = localStorage.getItem('nb-custom-colors');
         const savedCustomListStr = localStorage.getItem('nb-saved-custom-themes');
         const savedFonts = localStorage.getItem('nb-fonts');
@@ -296,7 +340,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           setCustomThemeName(`My ${p.name} Custom`);
         }
 
-        applyColorsToDOM(activeData.colors, activeData.isDark, activeData.isBuiltIn);
+        applyColorsToDOM(activeData.colors, activeData.isDark, activeData.derived);
         applyFontsToDOM(loadedFonts);
       } catch {}
     });
@@ -325,7 +369,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       if (saved) setCustomThemeName(saved.name);
     }
 
-    applyColorsToDOM(data.colors, data.isDark, data.isBuiltIn);
+    applyColorsToDOM(data.colors, data.isDark, data.derived);
   };
 
   const startCustomizingTheme = (id?: string) => {
@@ -335,7 +379,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeId('custom-draft');
     writeStorage('nb-theme-id', 'custom-draft');
     writeStorage('nb-custom-colors', JSON.stringify(data.colors));
-    applyColorsToDOM(data.colors, data.isDark, false);
+    applyColorsToDOM(data.colors, data.isDark);
   };
 
   const updateCustomColor = (key: keyof ThemeColors, value: string) => {
@@ -356,7 +400,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeId('custom-draft');
     writeStorage('nb-theme-id', 'custom-draft');
     writeStorage('nb-custom-colors', JSON.stringify(updated));
-    applyColorsToDOM(updated, isColorDark(updated.bgApp), false);
+    applyColorsToDOM(updated, isColorDark(updated.bgApp));
   };
 
   const saveCustomTheme = (nameInput?: string) => {
@@ -396,7 +440,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     writeStorage('nb-theme-id', newThemeId);
     writeStorage('nb-custom-colors', JSON.stringify(customColors));
 
-    applyColorsToDOM(customColors, isDark, false);
+    applyColorsToDOM(customColors, isDark);
   };
 
   const deleteCustomTheme = (id: string) => {
@@ -405,18 +449,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     writeStorage('nb-saved-custom-themes', JSON.stringify(updatedList));
 
     if (themeId === id) {
-      selectTheme('paper');
+      selectTheme(DEFAULT_LIGHT_THEME_ID);
     }
   };
 
   const resetCustomTheme = () => {
-    const resetVal = PAPER_COLORS;
-    setCustomColors(resetVal);
+    const fallback = THEME_PRESETS[DEFAULT_LIGHT_THEME_ID];
+    setCustomColors(fallback.colors);
     setCustomThemeName('My Custom Theme');
-    setThemeId('paper');
-    writeStorage('nb-theme-id', 'paper');
-    writeStorage('nb-custom-colors', JSON.stringify(resetVal));
-    applyColorsToDOM(resetVal, false, true);
+    setThemeId(fallback.id);
+    writeStorage('nb-theme-id', fallback.id);
+    writeStorage('nb-custom-colors', JSON.stringify(fallback.colors));
+    applyColorsToDOM(fallback.colors, false, fallback.derived);
   };
 
   const importThemeFromJSON = (jsonString: string): ImportResult => {
@@ -521,7 +565,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     writeStorage('nb-theme-id', newId);
     writeStorage('nb-custom-colors', JSON.stringify(colors));
 
-    applyColorsToDOM(colors, isDark, false);
+    applyColorsToDOM(colors, isDark);
 
     return { success: true, themeName };
   };

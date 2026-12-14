@@ -77,7 +77,7 @@ export const sectionDescStyle: React.CSSProperties = {
 export const activeBadgeStyle: React.CSSProperties = {
   fontSize: 11,
   fontWeight: 600,
-  color: '#FFFFFF',
+  color: 'var(--color-action-primary-text)',
   background: 'var(--accent)',
   padding: '2px 8px',
   borderRadius: 10,
