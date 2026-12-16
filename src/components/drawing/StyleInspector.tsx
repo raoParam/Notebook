@@ -307,7 +307,7 @@ export function StyleInspector({
                   borderRadius: 6,
                   border: `1px solid ${fillStyle === st ? 'var(--accent)' : 'var(--border)'}`,
                   background: fillStyle === st ? 'var(--accent)' : 'var(--bg-paper)',
-                  color: fillStyle === st ? '#fff' : 'var(--ink)',
+                  color: fillStyle === st ? 'var(--color-action-primary-text)' : 'var(--ink)',
                   cursor: 'pointer',
                   textTransform: 'capitalize',
                 }}
@@ -344,7 +344,7 @@ export function StyleInspector({
                 borderRadius: 6,
                 border: `1px solid ${strokeWidth === sw.value ? 'var(--accent)' : 'var(--border)'}`,
                 background: strokeWidth === sw.value ? 'var(--accent)' : 'var(--bg-paper)',
-                color: strokeWidth === sw.value ? '#fff' : 'var(--ink)',
+                color: strokeWidth === sw.value ? 'var(--color-action-primary-text)' : 'var(--ink)',
                 cursor: 'pointer',
               }}
             >
@@ -379,7 +379,7 @@ export function StyleInspector({
                 borderRadius: 6,
                 border: `1px solid ${strokeStyle === st ? 'var(--accent)' : 'var(--border)'}`,
                 background: strokeStyle === st ? 'var(--accent)' : 'var(--bg-paper)',
-                color: strokeStyle === st ? '#fff' : 'var(--ink)',
+                color: strokeStyle === st ? 'var(--color-action-primary-text)' : 'var(--ink)',
                 cursor: 'pointer',
                 textTransform: 'capitalize',
               }}
@@ -416,7 +416,7 @@ export function StyleInspector({
                   borderRadius: 6,
                   border: `1px solid ${fontSize === fs.value ? 'var(--accent)' : 'var(--border)'}`,
                   background: fontSize === fs.value ? 'var(--accent)' : 'var(--bg-paper)',
-                  color: fontSize === fs.value ? '#fff' : 'var(--ink)',
+                  color: fontSize === fs.value ? 'var(--color-action-primary-text)' : 'var(--ink)',
                   cursor: 'pointer',
                 }}
               >

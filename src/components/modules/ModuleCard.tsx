@@ -5,6 +5,7 @@ import type { Module } from '@/types/workspace';
 import { DEFAULT_MODULE_ID } from '@/types/workspace';
 import { Dropdown, type DropdownItem } from '@/components/ui/Dropdown';
 import { IconButton } from '@/components/ui/IconButton';
+import { SpinnerIcon } from '@/components/ui/icons';
 import {
   FolderIcon,
   NotebookIcon,
@@ -73,7 +74,7 @@ export function ModuleCard({
   const isArchived = Boolean(module.isArchived);
 
   // Color theme for module accent
-  const moduleColor = module.color?.trim() || 'var(--accent)';
+  const moduleColor = module.color?.trim() || 'var(--color-additional)';
 
   // Dropdown action items
   const menuItems: DropdownItem[] = [];
@@ -151,7 +152,7 @@ export function ModuleCard({
           padding: '12px 14px',
           background: isHovered ? 'var(--hover)' : 'var(--bg-paper)',
           borderRadius: 'var(--radius)',
-          border: isHovered ? '1px solid var(--accent-soft)' : '1px solid var(--border)',
+          border: isHovered ? '1px solid var(--color-additional)' : '1px solid var(--border)',
           boxShadow: isHovered ? 'var(--shadow-sm)' : 'none',
           cursor: 'pointer',
           position: 'relative',
@@ -159,24 +160,15 @@ export function ModuleCard({
           minWidth: 0,
           ...style,
         }}
+        aria-busy={isOpening || undefined}
         aria-label={`Open recent module ${module.name}`}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}>
           <div
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 'var(--radius-control)',
-              background: 'var(--bg-sidebar)',
-              border: `1.5px solid ${moduleColor}`,
-              color: moduleColor,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
+            className="nb-module-folder"
+            style={{ width: 32, height: 32, '--module-color': moduleColor } as React.CSSProperties}
           >
-            <FolderIcon size={18} />
+            {isOpening ? <SpinnerIcon size={16} /> : <FolderIcon size={17} />}
           </div>
 
           <div style={{ minWidth: 0, flex: 1 }}>
@@ -276,7 +268,7 @@ export function ModuleCard({
         padding: '18px 20px',
         background: 'var(--bg-paper)',
         borderRadius: 'var(--radius-panel, 12px)',
-        border: isHovered ? '1px solid var(--accent-soft)' : '1px solid var(--border)',
+        border: isHovered ? '1px solid var(--color-additional)' : '1px solid var(--border)',
         boxShadow: isHovered ? 'var(--shadow)' : 'var(--shadow-sm)',
         cursor: 'pointer',
         position: 'relative',
@@ -301,20 +293,10 @@ export function ModuleCard({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
             <div
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 'var(--radius-control)',
-                background: 'var(--bg-sidebar)',
-                border: `1.5px solid ${moduleColor}`,
-                color: moduleColor,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0,
-              }}
+              className="nb-module-folder"
+              style={{ width: 36, height: 36, '--module-color': moduleColor } as React.CSSProperties}
             >
-              <FolderIcon size={20} />
+              {isOpening ? <SpinnerIcon size={17} /> : <FolderIcon size={18} />}
             </div>
 
             <div style={{ minWidth: 0, flex: 1 }}>

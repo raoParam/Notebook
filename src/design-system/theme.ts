@@ -1,6 +1,6 @@
 /**
- * Notebook Design Tokens & 12-Family Theme Preset System
- * Central source of truth for all 12 theme families × Light/Dark modes (24 combinations).
+ * Notebook Design Tokens and Theme Presets
+ * All 13 theme families share the canvas, ink, and accent color roles.
  */
 
 export interface ThemeColors {
@@ -38,6 +38,7 @@ export interface CustomTheme {
 export type ThemeMode = 'light' | 'dark';
 
 export type ThemeFamilyId =
+  | 'evergreen'
   | 'terracotta'
   | 'burgundy'
   | 'olive'
@@ -56,8 +57,8 @@ export type BuiltInThemeId = `${ThemeFamilyId}-${ThemeMode}`;
 export interface ThemeFamilyDefinition {
   id: ThemeFamilyId;
   name: string;
-  light: { main: string; support: string; accent: string };
-  dark: { main: string; support: string; accent: string };
+  light: { main: string; support: string; accent: string; ink?: string };
+  dark: { main: string; support: string; accent: string; ink?: string };
 }
 
 export interface ThemePreset {
@@ -120,12 +121,21 @@ export function contrastRatio(hex1: string, hex2: string): number {
 }
 
 export function pickContrastText(bgHex: string): string {
-  return contrastRatio('#FFFFFF', bgHex) >= 4.2 ? '#FFFFFF' : '#141312';
+  const lightText = '#FFFFFF';
+  const darkText = '#111312';
+  if (contrastRatio(lightText, bgHex) >= 4.5) return lightText;
+  return contrastRatio(darkText, bgHex) >= 4.5 ? darkText : '#000000';
 }
 
-/* ─── 12 Theme Families (60-30-10) ─────────────────────────────── */
+/* ─── Theme families ───────────────────────────────────────────── */
 
 export const THEME_FAMILIES: readonly ThemeFamilyDefinition[] = [
+  {
+    id: 'evergreen',
+    name: 'Evergreen (Default)',
+    light: { main: '#F7F4EE', support: '#DDE1D7', accent: '#29382B', ink: '#191714' },
+    dark: { main: '#191A17', support: '#20211D', accent: '#344735', ink: '#F1EEE6' },
+  },
   {
     id: 'terracotta',
     name: 'Terracotta Studio',
@@ -204,17 +214,19 @@ function buildPalette(
   main: string,
   support: string,
   accent: string,
-  isDark: boolean
+  isDark: boolean,
+  inkOverride?: string
 ): { colors: ThemeColors; derived: DerivedThemeTokens } {
   const bgApp = main;
   const bgSidebar = support;
   const bgPaper = isDark ? mixHex(main, support, 0.36) : mixHex(main, '#FFFFFF', 0.68);
-  const ink = isDark ? mixHex('#F5F3EE', main, 0.08) : mixHex('#1A1816', main, 0.08);
+  const ink = inkOverride ?? (isDark ? mixHex('#F5F3EE', main, 0.08) : mixHex('#1A1816', main, 0.08));
   const inkSoft = isDark ? mixHex(ink, main, 0.20) : mixHex(ink, main, 0.22);
-  const inkMuted = isDark ? mixHex(ink, main, 0.34) : mixHex(ink, main, 0.35);
+  const inkMuted = mixHex(ink, main, isDark ? 0.34 : 0.25);
   const border = isDark ? mixHex(support, ink, 0.16) : mixHex(support, ink, 0.14);
   const hover = isDark ? mixHex(support, accent, 0.12) : mixHex(support, accent, 0.08);
-  const accentSoft = isDark ? mixHex(accent, '#FFFFFF', 0.14) : mixHex(accent, '#000000', 0.12);
+  const accentText = pickContrastText(accent);
+  const accentSoft = mixHex(accent, accentText === '#FFFFFF' ? '#000000' : '#FFFFFF', 0.12);
   const gold = mixHex(accent, isDark ? '#D4BA7A' : '#9E824C', 0.45);
   const danger = isDark ? '#E58A7E' : '#B5382A';
 
@@ -240,17 +252,17 @@ function buildPalette(
       info: isDark ? '#8CB4CC' : '#3C6582',
       codeBg: isDark ? mixHex(main, '#000000', 0.28) : mixHex(ink, main, 0.05),
       codeInk: isDark ? ink : '#FAF8F5',
-      accentText: pickContrastText(accent),
+      accentText,
     }),
   };
 }
 
-export const DEFAULT_THEME_FAMILY: ThemeFamilyId = 'terracotta';
-export const DEFAULT_LIGHT_THEME_ID: BuiltInThemeId = 'terracotta-light';
-export const DEFAULT_DARK_THEME_ID: BuiltInThemeId = 'terracotta-dark';
+export const DEFAULT_THEME_FAMILY: ThemeFamilyId = 'evergreen';
+export const DEFAULT_LIGHT_THEME_ID: BuiltInThemeId = 'evergreen-light';
+export const DEFAULT_DARK_THEME_ID: BuiltInThemeId = 'evergreen-dark';
 
 /**
- * All 24 built-in theme presets (12 families × Light/Dark).
+ * All built-in theme presets (13 families × Light/Dark).
  */
 export const THEME_PRESETS: Record<BuiltInThemeId, ThemePreset> = (() => {
   const map = {} as Record<BuiltInThemeId, ThemePreset>;
@@ -259,7 +271,19 @@ export const THEME_PRESETS: Record<BuiltInThemeId, ThemePreset> = (() => {
       const id: BuiltInThemeId = `${family.id}-${mode}`;
       const isDark = mode === 'dark';
       const spec = family[mode];
-      const { colors, derived } = buildPalette(spec.main, spec.support, spec.accent, isDark);
+      const palette = buildPalette(spec.main, spec.support, spec.accent, isDark, spec.ink);
+      const colors = family.id === DEFAULT_THEME_FAMILY
+        ? Object.freeze({
+            ...palette.colors,
+            bgPaper: isDark ? '#24251F' : '#FBF9F5',
+            inkSoft: isDark ? '#AAA69B' : '#56534D',
+            inkMuted: isDark ? '#AAA69B' : '#605C56',
+            border: isDark ? '#3B3C34' : '#DDD7CE',
+            hover: isDark ? '#2C2D26' : '#EAECE4',
+            gold: '#D99563',
+          })
+        : palette.colors;
+      const { derived } = palette;
       map[id] = {
         id,
         familyId: family.id,

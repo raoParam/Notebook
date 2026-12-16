@@ -22,7 +22,7 @@ export function ModuleHeader({
   isCreating = false,
 }: ModuleHeaderProps) {
   // Muted earthy fallback if module has no color
-  const badgeColor = module.color || 'var(--gold)';
+  const badgeColor = module.color || 'var(--color-additional)';
 
   return (
     <header
@@ -81,8 +81,8 @@ export function ModuleHeader({
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
             <span
               style={{
-                width: 14,
-                height: 14,
+                width: 9,
+                height: 9,
                 borderRadius: '50%',
                 backgroundColor: badgeColor,
                 border: '1px solid var(--border)',
@@ -90,17 +90,7 @@ export function ModuleHeader({
               }}
               aria-hidden="true"
             />
-            <h1
-              style={{
-                fontFamily: 'var(--serif-font)',
-                fontSize: 'clamp(1.5rem, 3.5vw, 2rem)',
-                fontWeight: 700,
-                color: 'var(--ink)',
-                margin: 0,
-                lineHeight: 1.2,
-                letterSpacing: '-0.01em',
-              }}
-            >
+            <h1 className="nb-page-title">
               {module.name}
             </h1>
             <span
@@ -136,7 +126,7 @@ export function ModuleHeader({
         </div>
 
         {/* Action Buttons */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
+        <div className="module-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
           {onOpenSettings && (
             <Button
               variant="secondary"

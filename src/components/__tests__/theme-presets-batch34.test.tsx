@@ -51,9 +51,9 @@ describe('Batch 3.4 — Complete Theme Preset System', () => {
     }
   });
 
-  it('defines all 12 theme families and 24 Light/Dark combinations with exact 60-30-10 base colors', () => {
-    expect(THEME_FAMILIES).toHaveLength(12);
-    expect(Object.keys(THEME_PRESETS)).toHaveLength(24);
+  it('defines all 13 theme families and 26 Light/Dark combinations with exact 60-30-10 base colors', () => {
+    expect(THEME_FAMILIES).toHaveLength(13);
+    expect(Object.keys(THEME_PRESETS)).toHaveLength(26);
 
     for (const family of THEME_FAMILIES) {
       const light = THEME_PRESETS[`${family.id}-light` as BuiltInThemeId];
@@ -71,12 +71,14 @@ describe('Batch 3.4 — Complete Theme Preset System', () => {
     }
   });
 
-  it('ensures readable WCAG contrast for primary, muted, and accent foreground text across all 24 presets', () => {
+  it('ensures readable contrast for content and primary actions across all 26 presets', () => {
     for (const preset of Object.values(THEME_PRESETS)) {
       expect(contrastRatio(preset.colors.ink, preset.colors.bgApp)).toBeGreaterThanOrEqual(7);
       expect(contrastRatio(preset.colors.ink, preset.colors.bgPaper)).toBeGreaterThanOrEqual(7);
-      expect(contrastRatio(preset.colors.inkMuted, preset.colors.bgApp)).toBeGreaterThanOrEqual(4.4);
-      expect(contrastRatio(preset.derived.accentText, preset.colors.accent)).toBeGreaterThanOrEqual(4.2);
+      expect(contrastRatio(preset.colors.inkMuted, preset.colors.bgApp)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(preset.colors.inkMuted, preset.colors.bgSidebar)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(preset.derived.accentText, preset.colors.accent)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(preset.derived.accentText, preset.colors.accentSoft)).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -228,7 +230,7 @@ describe('Batch 3.4 — Complete Theme Preset System', () => {
     });
 
     const presetButtons = container.querySelectorAll('.theme-presets-grid button');
-    expect(presetButtons).toHaveLength(12);
+    expect(presetButtons).toHaveLength(13);
 
     // Toggle Dark mode -> should preserve 'forest' family -> 'forest-dark'
     const darkBtn = Array.from(container.querySelectorAll('button')).find((b) =>

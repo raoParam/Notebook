@@ -3,6 +3,7 @@
 import React, {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
 } from 'react';
@@ -11,8 +12,14 @@ import { processImageUpload } from '@/lib/imageUpload';
 import { Toolbar } from './Toolbar';
 import { MarkdownPreview } from './MarkdownPreview';
 import { DrawingCanvas } from './DrawingCanvas';
+import { LoadingStatus } from './ui/LoadingStatus';
+
+export interface EditorHandle {
+  getDraft: () => Pick<Note, 'title' | 'content' | 'attachments'>;
+}
 
 interface EditorProps {
+  ref?: React.Ref<EditorHandle>;
   note: Note;
   onUpdate: (
     patch: Partial<Pick<Note, 'title' | 'content' | 'attachments'>>,
@@ -50,6 +57,7 @@ function uniqueLabel(
 }
 
 export function Editor({
+  ref,
   note,
   onUpdate,
   onSaveStatusChange,
@@ -63,6 +71,7 @@ export function Editor({
   const [showDrawing, setShowDrawing] = useState(false);
   const [isDrawingClosing, setIsDrawingClosing] = useState(false);
   const drawingCloseTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const saveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [title, setTitle] = useState(note.title);
@@ -70,6 +79,10 @@ export function Editor({
   const noteIdRef = useRef(note.id);
   const lastWrittenRef = useRef({ title: note.title, content: note.content });
   const draftRef = useRef({ title: note.title, content: note.content });
+  useImperativeHandle(ref, () => ({
+    getDraft: () => ({ ...draftRef.current, attachments: note.attachments }),
+  }), [note.attachments]);
+
   const dirtyFieldsRef = useRef({ title: false, content: false });
   const pendingSaveRef = useRef<{
     noteId: string;
@@ -357,14 +370,18 @@ export function Editor({
   }, [closeDrawing, showDrawing]);
 
   async function handleImageUpload(file: File) {
+    const targetNoteId = noteIdRef.current;
     setUploadError(null);
+    setIsUploading(true);
     try {
       const dataUrl = await processImageUpload(file);
-      insertAttachment(file.name, dataUrl);
+      if (noteIdRef.current === targetNoteId) insertAttachment(file.name, dataUrl);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Could not add that image. Please try another file.';
-      setUploadError(message);
+      if (noteIdRef.current === targetNoteId) setUploadError(message);
+    } finally {
+      setIsUploading(false);
     }
   }
 
@@ -400,6 +417,7 @@ export function Editor({
   // Keyboard shortcuts
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (document.activeElement !== taRef.current) return;
       const ctrl = e.ctrlKey || e.metaKey;
       if (ctrl && e.key === 'b') { e.preventDefault(); insertAround('**', '**', 'bold text'); }
       if (ctrl && e.key === 'i') { e.preventDefault(); insertAround('*', '*', 'italic text'); }
@@ -419,48 +437,18 @@ export function Editor({
   const isFullScreen = fullScreenMode !== 'none';
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        overflow: 'hidden',
-        background: 'var(--bg-paper)',
-        ...(isFullScreen
-          ? {
-              position: 'fixed',
-              inset: 0,
-              zIndex: 9999,
-            }
-          : {}),
-      }}
-    >
-      {/* Notebook Title (Hidden in Fullscreen Mode) */}
+    <div className="note-editor" data-pane={mobileTab} data-fullscreen={fullScreenMode}>
       {!isFullScreen && (
-        <div style={{ padding: '12px 18px 6px', flexShrink: 0, display: 'flex', alignItems: 'center' }} className="note-title-container">
+        <div className="note-title-container">
+          <span className="note-title-label" aria-hidden="true">Notebook title</span>
           <input
+            className="note-title-input note-title-desktop"
             aria-label="Notebook title"
             value={title}
             onChange={handleTitleChange}
-            placeholder="Untitled note title…"
+            placeholder="Untitled notebook"
             spellCheck={false}
             autoComplete="off"
-            className="note-title-input"
-            style={{
-              width: title ? `${Math.max(title.length + 3, 12)}ch` : '18ch',
-              maxWidth: '100%',
-              minWidth: '120px',
-              padding: '8px 14px',
-              fontSize: 20,
-              fontWeight: 600,
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-sm)',
-              outline: 'none',
-              background: 'var(--bg-app)',
-              color: 'var(--ink)',
-              fontFamily: 'var(--serif-font)',
-              transition: 'border-color 0.15s ease, box-shadow 0.15s ease, width 0.1s ease',
-            }}
           />
           <textarea
             aria-label="Notebook title"
@@ -468,22 +456,45 @@ export function Editor({
             value={title}
             onChange={handleTitleChange}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-              }
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
             }}
-            placeholder="Untitled note title…"
+            placeholder="Untitled notebook"
             spellCheck={false}
             autoComplete="off"
-            rows={2}
+            rows={1}
           />
         </div>
       )}
 
-      {/* Toolbar */}
+      {!isFullScreen && (
+        <div className="mobile-tabs" role="group" aria-label="Notebook view">
+          {(['write', 'preview'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              aria-pressed={mobileTab === tab}
+              aria-controls={`notebook-${tab}`}
+              onClick={() => setMobileTab(tab)}
+            >
+              {tab === 'write' ? 'Write' : 'Preview'}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="note-expand"
+            aria-label="Expand current view"
+            title="Expand current view"
+            onClick={mobileTab === 'write' ? toggleFullScreenWrite : toggleFullScreenPreview}
+          >
+            <ExpandIcon />
+          </button>
+        </div>
+      )}
+
       <Toolbar
         onCommand={handleCommand}
         onImageUpload={handleImageUpload}
+        isUploading={isUploading}
         onToggleDrawing={toggleDrawing}
         onExportPdf={onExportPdf}
         onExportMd={onExportMd}
@@ -493,329 +504,52 @@ export function Editor({
         fullScreenMode={fullScreenMode}
       />
 
+      {isUploading && <LoadingStatus className="note-feedback">Adding image…</LoadingStatus>}
       {uploadError && (
-        <div
-          role="alert"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-            padding: '8px 14px',
-            background: 'rgba(239, 68, 68, 0.1)',
-            borderBottom: '1px solid var(--border)',
-            color: 'var(--danger)',
-            fontSize: 12.5,
-            fontWeight: 500,
-            flexShrink: 0,
-          }}
-        >
+        <div role="alert" className="note-feedback note-feedback-error">
           <span>{uploadError}</span>
-          <button
-            type="button"
-            onClick={() => setUploadError(null)}
-            aria-label="Dismiss image upload error"
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'inherit',
-              cursor: 'pointer',
-              padding: '0 4px',
-              fontSize: 15,
-              lineHeight: 1,
-            }}
-          >
-            &times;
-          </button>
+          <button type="button" onClick={() => setUploadError(null)} aria-label="Dismiss image upload error" title="Dismiss error">×</button>
         </div>
       )}
+      {showDrawing && <DrawingCanvas onInsert={handleDrawingInsert} onClose={closeDrawing} isClosing={isDrawingClosing} />}
 
-      {/* Drawing panel */}
-      {showDrawing && (
-        <DrawingCanvas
-          onInsert={handleDrawingInsert}
-          onClose={closeDrawing}
-          isClosing={isDrawingClosing}
-        />
-      )}
-
-      {/* Mobile tabs (Hidden in Fullscreen Mode) */}
-      {!isFullScreen && (
-        <div className="mobile-tabs" style={{ display: 'none', gap: 4, padding: '8px 14px', borderBottom: '1px solid var(--border)', background: 'var(--bg-paper)', flexShrink: 0, alignItems: 'center' }}>
-          {(['write', 'preview'] as MobileTab[]).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setMobileTab(tab)}
-              style={{
-                flex: 1,
-                padding: '7px 14px',
-                background: mobileTab === tab ? 'var(--accent)' : 'var(--bg-sidebar)',
-                border: `1px solid ${mobileTab === tab ? 'var(--accent)' : 'var(--border)'}`,
-                borderRadius: 'var(--radius-sm)',
-                color: mobileTab === tab ? 'var(--color-action-primary-text)' : 'var(--ink-soft)',
-                fontSize: 13,
-                fontWeight: 500,
-                cursor: 'pointer',
-                fontFamily: 'var(--font)',
-                transition: 'all 0.15s',
-              }}
-            >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </button>
-          ))}
-          <button
-            onClick={mobileTab === 'write' ? toggleFullScreenWrite : toggleFullScreenPreview}
-            title={`Full Screen ${mobileTab.charAt(0).toUpperCase() + mobileTab.slice(1)}`}
-            className="nb-touch-target"
-            style={{
-              minWidth: 36,
-              minHeight: 36,
-              padding: '7px 10px',
-              background: 'var(--bg-app)',
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-sm)',
-              color: 'var(--ink)',
-              fontSize: 13,
-              fontWeight: 500,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-            </svg>
-          </button>
-        </div>
-      )}
-
-      {/* Editor body — split pane on desktop, single pane on mobile, or full screen single pane */}
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', overflow: 'hidden' }}>
-        {/* Write pane (Hidden if in preview-only full screen mode) */}
-        <div
-          style={{
-            flex: fullScreenMode === 'write' ? '1 1 100%' : '0 0 50%',
-            minWidth: 0,
-            position: 'relative',
-            overflow: 'hidden',
-            display:
-              fullScreenMode === 'preview'
-                ? 'none'
-                : fullScreenMode === 'write'
-                ? 'block'
-                : undefined, // handled by CSS media queries on mobile
-          }}
-          className={`write-pane ${fullScreenMode === 'write' ? 'fullscreen-active' : ''}`}
-        >
-          {/* Pane Control Header (Desktop split view only) */}
-          {!isFullScreen && (
-            <div
-              className="pane-header-bar desktop-only-pane-header"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '4px 14px',
-                background: 'var(--bg-app)',
-                borderBottom: '1px solid var(--border)',
-                fontSize: 11,
-                fontWeight: 600,
-                color: 'var(--ink-muted)',
-                letterSpacing: '0.5px',
-                textTransform: 'uppercase',
-              }}
-            >
-              <span>Markdown Editor</span>
-              <button
-                onClick={toggleFullScreenWrite}
-                title="Full Screen Editor"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--ink-soft)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: 2,
-                  borderRadius: 'var(--radius-sm)',
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-                </svg>
-              </button>
-            </div>
-          )}
-
+      <div className="note-panes">
+        <section className="write-pane" id="notebook-write" aria-label="Write">
+          {!isFullScreen && <PaneHeader title="Markdown Editor" expandLabel="Full Screen Editor" onExpand={toggleFullScreenWrite} />}
           <textarea
             ref={taRef}
             className="editor-textarea"
+            aria-label="Markdown editor"
             value={content}
             onChange={handleContentChange}
             placeholder="Start writing in Markdown…"
             spellCheck={false}
-            style={{
-              position: 'absolute',
-              top: !isFullScreen ? 26 : 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              width: '100%',
-              padding: '16px 24px 140px', // Extra bottom space (140px) so phone user can scroll past browser status bar
-              border: 'none',
-              outline: 'none',
-              resize: 'none',
-              fontSize: 14,
-              lineHeight: 1.7,
-              fontFamily: 'var(--mono-font)',
-              color: 'var(--ink)',
-              background: 'var(--bg-paper)',
-              overflowY: 'auto',
-              boxSizing: 'border-box',
-            }}
           />
-        </div>
-
-        {/* Preview pane (Hidden if in write-only full screen mode) */}
-        <div
-          style={{
-            flex: fullScreenMode === 'preview' ? '1 1 100%' : '0 0 50%',
-            minWidth: 0,
-            position: 'relative',
-            overflow: 'hidden',
-            borderLeft: fullScreenMode === 'preview' ? 'none' : '1px solid var(--border)',
-            display:
-              fullScreenMode === 'write'
-                ? 'none'
-                : fullScreenMode === 'preview'
-                ? 'block'
-                : undefined, // handled by CSS media queries on mobile
-          }}
-          className={`preview-pane ${fullScreenMode === 'preview' ? 'fullscreen-active' : ''}`}
-        >
-          {/* Pane Control Header (Desktop split view only) */}
-          {!isFullScreen && (
-            <div
-              className="pane-header-bar desktop-only-pane-header"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '4px 14px',
-                background: 'var(--bg-app)',
-                borderBottom: '1px solid var(--border)',
-                fontSize: 11,
-                fontWeight: 600,
-                color: 'var(--ink-muted)',
-                letterSpacing: '0.5px',
-                textTransform: 'uppercase',
-              }}
-            >
-              <span>Live Preview</span>
-              <button
-                onClick={toggleFullScreenPreview}
-                title="Full Screen Preview"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--ink-soft)',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  padding: 2,
-                  borderRadius: 'var(--radius-sm)',
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-                </svg>
-              </button>
-            </div>
-          )}
-
-          <div
-            style={{
-              position: 'absolute',
-              top: !isFullScreen ? 26 : 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              overflowY: 'auto',
-            }}
-          >
-            <MarkdownPreview note={{ ...note, content }} />
-          </div>
-        </div>
+        </section>
+        <section className="preview-pane" id="notebook-preview" aria-label="Preview">
+          {!isFullScreen && <PaneHeader title="Live Preview" expandLabel="Full Screen Preview" onExpand={toggleFullScreenPreview} />}
+          <MarkdownPreview note={{ ...note, content }} />
+        </section>
       </div>
-
-      {/* Responsive CSS */}
-      <style>{`
-        .note-title-input {
-          field-sizing: content;
-        }
-        .note-title-mobile {
-          display: none;
-        }
-        .note-title-input:hover {
-          border-color: var(--ink-muted) !important;
-        }
-        .note-title-input:focus {
-          border-color: var(--accent) !important;
-          box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent) !important;
-          background: var(--bg-paper) !important;
-        }
-
-        @media (max-width: 820px) {
-          .note-title-container {
-            padding: 8px 12px 4px !important;
-            width: 100% !important;
-            box-sizing: border-box !important;
-          }
-          input.note-title-input {
-            display: none;
-          }
-          .note-title-mobile {
-            display: block;
-            width: 100%;
-            min-width: 0;
-            max-height: 30vh;
-            box-sizing: border-box;
-            padding: 7px 10px;
-            font-family: var(--serif-font);
-            font-size: 17px;
-            font-weight: 600;
-            line-height: 1.4;
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            outline: none;
-            background: var(--bg-app);
-            color: var(--ink);
-            overflow-wrap: anywhere;
-            overflow-y: auto;
-            resize: none;
-          }
-          .desktop-only-pane-header { display: none !important; }
-          .mobile-tabs {
-            display: ${isFullScreen ? 'none' : 'flex'} !important;
-            padding: 6px 10px !important;
-          }
-          .write-pane  {
-            flex: 0 0 100% !important;
-            display: ${fullScreenMode === 'preview' ? 'none' : fullScreenMode === 'write' ? 'block' : mobileTab === 'write' ? 'block' : 'none'} !important;
-          }
-          .preview-pane {
-            flex: 0 0 100% !important;
-            border-left: none !important;
-            display: ${fullScreenMode === 'write' ? 'none' : fullScreenMode === 'preview' ? 'block' : mobileTab === 'preview' ? 'block' : 'none'} !important;
-          }
-          .editor-textarea,
-          .prose-notebook {
-            padding: 12px 14px 140px !important;
-          }
-        }
-      `}</style>
     </div>
+  );
+}
+
+function PaneHeader({ title, expandLabel, onExpand }: { title: string; expandLabel: string; onExpand: () => void }) {
+  return (
+    <div className="pane-header-bar">
+      <span>{title}</span>
+      <button type="button" title={expandLabel} aria-label={expandLabel} onClick={onExpand}>
+        <ExpandIcon />
+      </button>
+    </div>
+  );
+}
+
+function ExpandIcon() {
+  return (
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+    </svg>
   );
 }

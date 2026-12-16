@@ -17,6 +17,8 @@ export interface DrawerProps {
   onClose: () => void;
   side?: DrawerSide;
   title?: React.ReactNode;
+  label?: string;
+  bodyStyle?: React.CSSProperties;
   children: React.ReactNode;
   footer?: React.ReactNode;
   width?: string | number;
@@ -32,6 +34,8 @@ export function Drawer({
   onClose,
   side = 'right',
   title,
+  label,
+  bodyStyle,
   children,
   footer,
   width = 320,
@@ -54,7 +58,8 @@ export function Drawer({
     if (isOpen) {
       timer = setTimeout(() => setActive(true), 0);
     } else {
-      timer = setTimeout(() => setActive(false), 260);
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      timer = setTimeout(() => setActive(false), reduceMotion ? 0 : 240);
     }
     return () => clearTimeout(timer);
   }, [isOpen]);
@@ -73,7 +78,7 @@ export function Drawer({
     const timer = setTimeout(() => {
       if (drawerRef.current) {
         const focusable = drawerRef.current.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+          'button, [href], input:not([hidden]):not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])'
         );
         if (focusable.length > 0) {
           focusable[0].focus();
@@ -106,7 +111,7 @@ export function Drawer({
 
       if (e.key === 'Tab' && drawerRef.current) {
         const focusables = drawerRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          'button:not([disabled]), [href], input:not([disabled]):not([hidden]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
         );
         if (focusables.length === 0) return;
 
@@ -140,6 +145,7 @@ export function Drawer({
       <FocusStyles />
       <div
         role="presentation"
+        className="nb-drawer-backdrop"
         onClick={(e) => {
           if (e.target === e.currentTarget && closeOnBackdropClick) {
             onClose();
@@ -149,20 +155,22 @@ export function Drawer({
           position: 'fixed',
           inset: 0,
           zIndex: 1000,
-          background: 'color-mix(in srgb, var(--ink) 45%, transparent)',
-          backdropFilter: 'blur(2px)',
-          WebkitBackdropFilter: 'blur(2px)',
+          background: 'var(--color-overlay)',
+          pointerEvents: isOpen ? 'auto' : 'none',
           opacity: isOpen ? 1 : 0,
-          transition: 'opacity 0.25s ease',
+          transition: 'opacity var(--motion-slow) var(--ease-out)',
         }}
       >
         <aside
           ref={drawerRef}
           role="dialog"
-          aria-modal="true"
+          aria-modal={isOpen ? true : undefined}
+          aria-label={label}
+          inert={!isOpen}
           aria-labelledby={title ? titleId : undefined}
           tabIndex={-1}
-          className={className}
+          className={`nb-drawer-panel ${className}`}
+          data-side={side}
           style={{
             position: 'fixed',
             top: 0,
@@ -182,7 +190,7 @@ export function Drawer({
               : side === 'right'
               ? 'translateX(100%)'
               : 'translateX(-100%)',
-            transition: 'transform 0.26s cubic-bezier(0.16, 1, 0.3, 1)',
+            transition: 'transform var(--motion-slow) var(--ease-out)',
             boxSizing: 'border-box',
             ...style,
           }}
@@ -240,6 +248,8 @@ export function Drawer({
               fontFamily: 'var(--font)',
               fontSize: 'var(--font-size-sm, 14px)',
               lineHeight: 1.5,
+              minHeight: 0,
+              ...bodyStyle,
             }}
           >
             {children}

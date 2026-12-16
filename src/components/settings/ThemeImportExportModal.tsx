@@ -29,8 +29,7 @@ export function ThemeImportExportModal({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(0, 0, 0, 0.6)',
-        backdropFilter: 'blur(4px)',
+        background: 'var(--color-overlay)',
         padding: 16,
       }}
       onClick={(e) => {
@@ -39,6 +38,8 @@ export function ThemeImportExportModal({
       }}
     >
       <div
+        role="dialog"
+        aria-label="Import Theme"
         style={{
           width: '100%',
           maxWidth: 520,
@@ -46,7 +47,8 @@ export function ThemeImportExportModal({
           borderRadius: 'var(--radius)',
           border: '1px solid var(--border)',
           boxShadow: 'var(--shadow)',
-          overflow: 'hidden',
+          maxHeight: 'calc(100dvh - 32px)',
+          overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
           animation: 'modalIn 0.18s ease-out',
@@ -80,7 +82,7 @@ export function ThemeImportExportModal({
             </svg>
             <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink)' }}>Import Theme</h3>
           </div>
-          <button onClick={onClose} style={closeBtnStyle}>
+          <button type="button" aria-label="Close theme import" title="Close theme import" onClick={onClose} style={closeBtnStyle}>
             <svg
               width="16"
               height="16"
@@ -109,6 +111,7 @@ export function ThemeImportExportModal({
             }}
           >
             <button
+              aria-pressed={importMode === 'file'}
               onClick={() => setImportMode('file')}
               style={{
                 flex: 1,
@@ -144,6 +147,7 @@ export function ThemeImportExportModal({
             </button>
 
             <button
+              aria-pressed={importMode === 'text'}
               onClick={() => setImportMode('text')}
               style={{
                 flex: 1,

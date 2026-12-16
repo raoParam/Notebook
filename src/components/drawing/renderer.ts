@@ -1,3 +1,4 @@
+import { CANVAS_COLORS } from './constants';
 import { getElementBounds, getHandles } from './geometry';
 import type { Box, DrawingElement, Point } from './types';
 
@@ -162,7 +163,7 @@ export function renderCanvasScene({
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   // Clean canvas background
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = CANVAS_COLORS.paper;
   ctx.fillRect(0, 0, width, height);
 
   // Dot grid background
@@ -170,7 +171,7 @@ export function renderCanvasScene({
   const offsetX = pan.x % gridSize;
   const offsetY = pan.y % gridSize;
 
-  ctx.fillStyle = '#e2e8f0';
+  ctx.fillStyle = CANVAS_COLORS.grid;
   const dotRadius = Math.max(0.8, 1.2 * Math.min(1.5, zoom));
   for (let x = offsetX; x < width; x += gridSize) {
     for (let y = offsetY; y < height; y += gridSize) {
@@ -199,8 +200,8 @@ export function renderCanvasScene({
   if (marquee) {
     const { x, y, width: mw, height: mh } = marquee;
     ctx.save();
-    ctx.fillStyle = 'rgba(59, 130, 246, 0.12)';
-    ctx.strokeStyle = '#3b82f6';
+    ctx.fillStyle = CANVAS_COLORS.selectionFill;
+    ctx.strokeStyle = CANVAS_COLORS.selection;
     ctx.lineWidth = 1.2 / zoom;
     ctx.setLineDash([4 / zoom, 4 / zoom]);
     ctx.fillRect(x, y, mw, mh);
@@ -211,7 +212,7 @@ export function renderCanvasScene({
   // Draw Selection Bounding Box & Handles
   if (selectedElements.length > 0 && (!editingTextId || !selectedIds.includes(editingTextId))) {
     ctx.save();
-    ctx.strokeStyle = '#3b82f6';
+    ctx.strokeStyle = CANVAS_COLORS.selection;
     ctx.lineWidth = 1.5 / zoom;
     ctx.setLineDash([4 / zoom, 4 / zoom]);
 
@@ -243,8 +244,8 @@ export function renderCanvasScene({
         ctx.setLineDash([]);
         const handleSize = 7 / zoom;
         for (const pt of Object.values(handles)) {
-          ctx.fillStyle = '#ffffff';
-          ctx.strokeStyle = '#2563eb';
+          ctx.fillStyle = CANVAS_COLORS.paper;
+          ctx.strokeStyle = CANVAS_COLORS.selection;
           ctx.lineWidth = 1.5 / zoom;
           ctx.beginPath();
           ctx.rect(pt.x - handleSize / 2, pt.y - handleSize / 2, handleSize, handleSize);
@@ -292,7 +293,7 @@ export function exportDrawingToDataUrl(elements: readonly DrawingElement[]): str
   ctx.scale(scale, scale);
 
   // Clean background
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = CANVAS_COLORS.paper;
   ctx.fillRect(0, 0, exportWidth, exportHeight);
 
   // Offset elements to fit export canvas

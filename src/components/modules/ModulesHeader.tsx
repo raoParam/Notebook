@@ -61,8 +61,8 @@ export function ModulesHeader({
               width: 30,
               height: 30,
               borderRadius: 'var(--radius-control)',
-              background: 'var(--accent)',
-              color: 'var(--color-action-primary-text)',
+              background: 'var(--color-additional-tint)',
+              color: 'var(--color-additional-ink)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -88,7 +88,7 @@ export function ModulesHeader({
         <span
           className="modules-header-separator"
           style={{
-            color: 'var(--border)',
+            color: 'var(--ink-muted)',
             userSelect: 'none',
             fontSize: '14px',
             flexShrink: 0,
@@ -179,6 +179,7 @@ export function ModulesHeader({
             white-space: nowrap;
           }
           .modules-header-count-badge,
+          .modules-header-back,
           .modules-header-brand-text,
           .modules-header-separator,
           .modules-header-btn-text {

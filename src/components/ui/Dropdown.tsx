@@ -60,11 +60,8 @@ export function Dropdown({
         onClose?.();
       }
     } else {
-      setInternalIsOpen((prev) => {
-        const next = !prev;
-        if (next) setIsRendered(true);
-        return next;
-      });
+      if (!isOpen) setIsRendered(true);
+      setInternalIsOpen(!isOpen);
       setHighlightedIndex(-1);
     }
   };
@@ -172,6 +169,7 @@ export function Dropdown({
           role="menu"
           aria-orientation="vertical"
           aria-hidden={!isOpen}
+          inert={!isOpen}
           className={`nb-dropdown-menu${isOpen ? '' : ' nb-dropdown-menu-closing'}`}
           style={{
             position: 'absolute',
@@ -212,6 +210,7 @@ export function Dropdown({
                 key={item.id}
                 role="menuitem"
                 type="button"
+                className="nb-dropdown-item"
                 tabIndex={-1}
                 disabled={item.disabled}
                 aria-disabled={item.disabled}

@@ -1,3 +1,10 @@
+export const CANVAS_COLORS = {
+  paper: '#FFFFFF',
+  grid: '#DDD7CE',
+  selection: '#426046',
+  selectionFill: 'rgb(66 96 70 / 12%)',
+} as const;
+
 export const STROKE_COLORS = [
   { label: 'Black', value: '#1e1e1e' },
   { label: 'Dark Slate', value: '#495057' },

@@ -6,6 +6,7 @@ export interface ToolbarProps {
   onCommand: (cmd: string) => void;
   onImageUpload: (file: File) => void;
   onToggleDrawing: () => void;
+  isUploading?: boolean;
   onExportPdf?: () => void;
   onExportMd?: () => void;
   onToggleFullScreenWrite?: () => void;
@@ -91,6 +92,7 @@ export function Toolbar({
   onCommand,
   onImageUpload,
   onToggleDrawing,
+  isUploading = false,
   onToggleFullScreenWrite,
   onToggleFullScreenPreview,
   onExitFullScreen,
@@ -108,7 +110,8 @@ export function Toolbar({
   return (
     <div
       className="editor-toolbar"
-      role="toolbar"
+      data-preview-only={fullScreenMode === 'preview'}
+      role="group"
       aria-label="Editor formatting toolbar"
       style={{
         display: 'flex',
@@ -123,7 +126,7 @@ export function Toolbar({
         overflowX: 'auto',
         overflowY: 'hidden',
         WebkitOverflowScrolling: 'touch',
-        scrollbarWidth: 'none',
+        scrollbarWidth: 'thin',
         width: '100%',
         maxWidth: '100vw',
         boxSizing: 'border-box',
@@ -135,6 +138,48 @@ export function Toolbar({
         accept="image/png,image/jpeg,image/gif,image/webp"
         onChange={handleImageChange}
         style={{ display: 'none' }}
+      />
+
+      {/* Attachment & Drawing buttons */}
+      <button
+        type="button"
+        disabled={isUploading}
+        onClick={() => imgRef.current?.click()}
+        title="Attach Image"
+        aria-label="Attach Image"
+        style={toolBtnStyle}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+          <circle cx="8.5" cy="8.5" r="1.5"/>
+          <polyline points="21 15 16 10 5 21"/>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggleDrawing}
+        title="Draw / Canvas"
+        aria-label="Draw / Canvas"
+        style={toolBtnStyle}
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+          <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+          <path d="M2 2l7.586 7.586"/>
+          <circle cx="11" cy="11" r="2"/>
+        </svg>
+      </button>
+
+      <div
+        aria-hidden="true"
+        style={{
+          width: 1,
+          height: 16,
+          background: 'var(--border)',
+          margin: '0 4px',
+          flexShrink: 0,
+        }}
       />
 
       {/* Formatting Tools — Left-aligned and continuously accessible on desktop and mobile */}
@@ -166,76 +211,11 @@ export function Toolbar({
               ...toolBtnStyle,
               ...('style' in item ? item.style : { fontSize: 13 }),
             }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'var(--hover)';
-              e.currentTarget.style.color = 'var(--ink)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'none';
-              e.currentTarget.style.color = 'var(--ink-soft)';
-            }}
           >
             {'icon' in item ? item.icon : item.label}
           </button>
         );
       })}
-
-      <div
-        aria-hidden="true"
-        style={{
-          width: 1,
-          height: 16,
-          background: 'var(--border)',
-          margin: '0 4px',
-          flexShrink: 0,
-        }}
-      />
-
-      {/* Attachment & Drawing buttons */}
-      <button
-        type="button"
-        onClick={() => imgRef.current?.click()}
-        title="Attach Image"
-        aria-label="Attach Image"
-        style={toolBtnStyle}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.background = 'var(--hover)';
-          e.currentTarget.style.color = 'var(--ink)';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.background = 'none';
-          e.currentTarget.style.color = 'var(--ink-soft)';
-        }}
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-          <circle cx="8.5" cy="8.5" r="1.5"/>
-          <polyline points="21 15 16 10 5 21"/>
-        </svg>
-      </button>
-
-      <button
-        type="button"
-        onClick={onToggleDrawing}
-        title="Draw / Canvas"
-        aria-label="Draw / Canvas"
-        style={toolBtnStyle}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.background = 'var(--hover)';
-          e.currentTarget.style.color = 'var(--ink)';
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.background = 'none';
-          e.currentTarget.style.color = 'var(--ink-soft)';
-        }}
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 19l7-7 3 3-7 7-3-3z"/>
-          <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
-          <path d="M2 2l7.586 7.586"/>
-          <circle cx="11" cy="11" r="2"/>
-        </svg>
-      </button>
 
       {/* Fullscreen icons */}
       {onToggleFullScreenWrite && (
@@ -244,22 +224,11 @@ export function Toolbar({
           onClick={onToggleFullScreenWrite}
           title={fullScreenMode === 'write' ? 'Exit Full Screen Write' : 'Full Screen Editor'}
           aria-label="Full Screen Editor"
+          className="note-view-tool"
           style={{
             ...toolBtnStyle,
             background: fullScreenMode === 'write' ? 'var(--hover)' : 'none',
-            color: fullScreenMode === 'write' ? 'var(--accent)' : 'var(--ink-soft)',
-          }}
-          onMouseEnter={(e) => {
-            if (fullScreenMode !== 'write') {
-              e.currentTarget.style.background = 'var(--hover)';
-              e.currentTarget.style.color = 'var(--ink)';
-            }
-          }}
-          onMouseLeave={(e) => {
-            if (fullScreenMode !== 'write') {
-              e.currentTarget.style.background = 'none';
-              e.currentTarget.style.color = 'var(--ink-soft)';
-            }
+            color: fullScreenMode === 'write' ? 'var(--color-additional-ink)' : 'var(--ink-soft)',
           }}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -274,22 +243,11 @@ export function Toolbar({
           onClick={onToggleFullScreenPreview}
           title={fullScreenMode === 'preview' ? 'Exit Full Screen Preview' : 'Full Screen Preview'}
           aria-label="Full Screen Preview"
+          className="note-view-tool"
           style={{
             ...toolBtnStyle,
             background: fullScreenMode === 'preview' ? 'var(--hover)' : 'none',
-            color: fullScreenMode === 'preview' ? 'var(--accent)' : 'var(--ink-soft)',
-          }}
-          onMouseEnter={(e) => {
-            if (fullScreenMode !== 'preview') {
-              e.currentTarget.style.background = 'var(--hover)';
-              e.currentTarget.style.color = 'var(--ink)';
-            }
-          }}
-          onMouseLeave={(e) => {
-            if (fullScreenMode !== 'preview') {
-              e.currentTarget.style.background = 'none';
-              e.currentTarget.style.color = 'var(--ink-soft)';
-            }
+            color: fullScreenMode === 'preview' ? 'var(--color-additional-ink)' : 'var(--ink-soft)',
           }}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -306,10 +264,11 @@ export function Toolbar({
           onClick={onExitFullScreen}
           title="Close Full Screen"
           aria-label="Close Full Screen"
+          className="note-close-fullscreen"
           style={{
             padding: '5px 8px',
-            background: 'var(--danger)',
-            color: '#FFFFFF',
+            background: 'var(--color-selected)',
+            color: 'var(--ink)',
             border: 'none',
             borderRadius: 'var(--radius-sm)',
             cursor: 'pointer',
@@ -329,23 +288,6 @@ export function Toolbar({
         </button>
       )}
 
-      {/* Responsive toolbar styles: hide scrollbar, smooth touch scroll */}
-      <style>{`
-        .editor-toolbar::-webkit-scrollbar {
-          display: none;
-        }
-        @media (max-width: 820px) {
-          .editor-toolbar {
-            padding: 4px 8px !important;
-            gap: 2px !important;
-          }
-          .editor-toolbar button {
-            min-width: 36px !important;
-            height: 36px !important;
-            padding: 6px 8px !important;
-          }
-        }
-      `}</style>
     </div>
   );
 }

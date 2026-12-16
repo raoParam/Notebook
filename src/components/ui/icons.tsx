@@ -18,12 +18,8 @@ export function SpinnerIcon({ size = 16, className, style }: IconProps) {
       stroke="currentColor"
       strokeWidth="2.5"
       strokeLinecap="round"
-      className={className}
-      style={{
-        animation: 'spin 1s linear infinite',
-        flexShrink: 0,
-        ...style,
-      }}
+      className={className ? `nb-spinner ${className}` : 'nb-spinner'}
+      style={style}
       aria-hidden="true"
     >
       <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />

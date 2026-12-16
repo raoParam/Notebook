@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { CANVAS_COLORS } from './drawing/constants';
 import { DrawingHeader } from './drawing/DrawingHeader';
 import {
   elementIntersectsBox,
@@ -50,27 +51,21 @@ export function DrawingCanvas({ onInsert, onClose, isClosing = false }: DrawingC
   const [strokeStyle, setStrokeStyle] = useState<StrokeStyle>('solid');
   const [opacity, setOpacity] = useState<number>(1);
   const [fontSize, setFontSize] = useState<number>(22);
-  const [isCompact, setIsCompact] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth <= 820 : false
-  );
-  const [showPropertyPanel, setShowPropertyPanel] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth > 820 : true
-  );
-  const [showMobileHelp, setShowMobileHelp] = useState<boolean>(false);
+  const [isCompact, setIsCompact] = useState(false);
+  const [showPropertyPanel, setShowPropertyPanel] = useState(true);
+  const [showMobileHelp, setShowMobileHelp] = useState(false);
 
   useEffect(() => {
-    const onResize = () => {
-      const compact = window.innerWidth <= 820;
-      setIsCompact((prev) => {
-        if (prev !== compact) {
-          setShowPropertyPanel(!compact);
-          if (!compact) setShowMobileHelp(false);
-        }
-        return compact;
-      });
+    if (!window.matchMedia) return;
+    const viewport = window.matchMedia('(max-width: 820px)');
+    const updateLayout = () => {
+      setIsCompact(viewport.matches);
+      setShowPropertyPanel(!viewport.matches);
+      setShowMobileHelp(false);
     };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    updateLayout();
+    viewport.addEventListener?.('change', updateLayout);
+    return () => viewport.removeEventListener?.('change', updateLayout);
   }, []);
 
   // Canvas viewport: pan & zoom
@@ -900,8 +895,7 @@ export function DrawingCanvas({ onInsert, onClose, isClosing = false }: DrawingC
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'rgba(15, 23, 42, 0.65)',
-        backdropFilter: 'blur(8px)',
+        background: 'var(--color-overlay)',
         padding: isCompact ? 0 : '12px',
         pointerEvents: isClosing ? 'none' : 'auto',
       }}
@@ -920,10 +914,10 @@ export function DrawingCanvas({ onInsert, onClose, isClosing = false }: DrawingC
           minHeight: isCompact ? 0 : '520px',
           background: 'var(--bg-paper)',
           border: isCompact ? 'none' : '1px solid var(--border)',
-          borderRadius: isCompact ? 0 : '16px',
+          borderRadius: isCompact ? 0 : 'var(--radius-panel)',
           boxShadow: isCompact
             ? 'none'
-            : '0 25px 60px -15px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(255,255,255,0.05)',
+            : 'var(--shadow)',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
@@ -987,7 +981,7 @@ export function DrawingCanvas({ onInsert, onClose, isClosing = false }: DrawingC
               height: '100%',
               position: 'relative',
               touchAction: 'none',
-              background: '#ffffff',
+              background: CANVAS_COLORS.paper,
             }}
           >
             <canvas
@@ -1018,7 +1012,7 @@ export function DrawingCanvas({ onInsert, onClose, isClosing = false }: DrawingC
                   position: 'absolute',
                   left: textEditor.x,
                   top: textEditor.y,
-                  fontFamily: '"Inter", sans-serif',
+                  fontFamily: 'var(--font)',
                   fontSize: `${textEditor.fontSize * zoom}px`,
                   lineHeight: 1.3,
                   color: textEditor.color,

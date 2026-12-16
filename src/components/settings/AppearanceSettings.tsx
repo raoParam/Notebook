@@ -91,7 +91,7 @@ export function AppearanceSettings({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-      {/* ── Section 1: Theme Presets (12 Families × Light/Dark) ── */}
+      {/* ── Section 1: Theme Presets ── */}
       <div>
         <div
           style={{
@@ -105,7 +105,7 @@ export function AppearanceSettings({
           <div>
             <h3 style={sectionTitleStyle}>Theme Presets</h3>
             <p style={{ ...sectionDescStyle, marginBottom: 0 }}>
-              12 curated palettes in Light &amp; Dark modes. Active:{' '}
+              {THEME_FAMILIES.length} curated palettes in Light &amp; Dark modes. Active:{' '}
               <strong style={{ color: 'var(--ink)', fontWeight: 600 }}>{activeLabel}</strong>
             </p>
           </div>
@@ -171,7 +171,7 @@ export function AppearanceSettings({
           className="theme-presets-grid"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(165px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 148px), 1fr))',
             gap: 10,
             marginTop: 14,
           }}
@@ -215,7 +215,7 @@ export function AppearanceSettings({
                   }}
                 >
                   <div style={{ flex: 6, background: preset.colors.bgApp }} />
-                  <div style={{ flex: 3, background: preset.colors.bgSidebar }} />
+                  <div style={{ flex: 3, background: preset.colors.ink }} />
                   <div style={{ flex: 1, background: preset.colors.accent }} />
                 </div>
 
@@ -234,9 +234,8 @@ export function AppearanceSettings({
                       fontWeight: 600,
                       color: preset.colors.ink,
                       lineHeight: 1.25,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
+                      minWidth: 0,
+                      overflowWrap: 'anywhere',
                     }}
                   >
                     {family.name}

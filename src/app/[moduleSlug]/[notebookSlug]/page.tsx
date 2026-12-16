@@ -16,9 +16,11 @@ import { useSync } from '@/hooks/useSync';
 import { EditorHeader } from '@/components/editor/EditorHeader';
 import { EditorSidebar } from '@/components/editor/EditorSidebar';
 import { Editor } from '@/components/Editor';
-import type { EditorSaveStatus } from '@/components/Editor';
+import type { EditorHandle, EditorSaveStatus } from '@/components/Editor';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { renderSafeMarkdown, resolveSafeAttachments } from '@/lib/markdown';
+import { LoadingStatus } from '@/components/ui/LoadingStatus';
+import { DEFAULT_LIGHT_THEME_ID, THEME_PRESETS } from '@/design-system/theme';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 
 function escHtml(s: string): string {
@@ -48,6 +50,10 @@ export default function NestedEditorPage() {
   const [isCreatingNotebook, setIsCreatingNotebook] = useState(false);
   const [isNotFound, setIsNotFound] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<string | undefined>(undefined);
+  const editorRef = useRef<EditorHandle>(null);
+  const fileActionLock = useRef(false);
+  const [fileAction, setFileAction] = useState<'import' | 'pdf' | null>(null);
+  const [fileFeedback, setFileFeedback] = useState<{ text: string; error?: boolean } | null>(null);
   const [saveStatus, setSaveStatus] = useState<EditorSaveStatus>('saved');
   const showInitialSkeleton = useDelayedLoading(isLoading, 120);
   const showSwitchingIndicator = useDelayedLoading(isSwitching, 120);
@@ -55,6 +61,7 @@ export default function NestedEditorPage() {
   // Layout & Navigation State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const closeSidebar = useCallback(() => setIsSidebarOpen(false), []);
 
   // Reload callback for sync
   const handleSyncReload = useCallback(async () => {
@@ -75,21 +82,16 @@ export default function NestedEditorPage() {
     getConnectedPeers,
   } = useSync(handleSyncReload);
 
-  // Detect mobile viewport and setup resize listener
   useEffect(() => {
-    const checkMobile = () => {
-      const mobile = window.innerWidth <= 820;
-      setIsMobile(mobile);
-      if (!mobile) {
-        setIsSidebarOpen(true);
-      } else {
-        setIsSidebarOpen(false);
-      }
+    if (!window.matchMedia) return;
+    const viewport = window.matchMedia('(max-width: 820px)');
+    const updateLayout = () => {
+      setIsMobile(viewport.matches);
+      setIsSidebarOpen(!viewport.matches);
     };
-
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    updateLayout();
+    viewport.addEventListener?.('change', updateLayout);
+    return () => viewport.removeEventListener?.('change', updateLayout);
   }, []);
 
   // Load Module, Notebook, and Siblings
@@ -295,53 +297,72 @@ export default function NestedEditorPage() {
     [module, notifyLocalNoteChange, router]
   );
 
+  const handleImportFile = useCallback(async (file: File) => {
+    if (fileActionLock.current) return;
+    fileActionLock.current = true;
+    setFileAction('import');
+    setFileFeedback(null);
+    try {
+      await handleImportNote(file.name.replace(/\.(md|markdown|txt)$/i, ''), await file.text());
+      setFileFeedback({ text: 'Notebook imported.' });
+    } catch {
+      setFileFeedback({ text: 'Import failed. Check the file and try again.', error: true });
+    } finally {
+      fileActionLock.current = false;
+      setFileAction(null);
+    }
+  }, [handleImportNote]);
+
   // Export PDF
   const handleExportPdf = useCallback(async () => {
-    if (!notebook) return;
-    const renderedHtml = await renderSafeMarkdown(notebook.content, notebook.attachments);
-    const title = notebook.title?.trim() || 'Untitled';
-
+    if (!notebook || fileActionLock.current) return;
+    fileActionLock.current = true;
+    setFileAction('pdf');
+    setFileFeedback(null);
     const el = document.createElement('div');
-    el.style.cssText =
-      'padding:40px;font-family:"Source Serif 4",serif;color:#20242A;line-height:1.7;background:#FFFFFF;';
-    el.innerHTML = `
-      <h1 style="font-family:'Source Serif 4',serif;font-size:24px;font-weight:600;margin-bottom:8px;color:#16324F;">${escHtml(title)}</h1>
-      <hr style="border:none;border-top:1px solid #DEDAD0;margin-bottom:20px;">
-      <div style="font-size:14px;">${renderedHtml}</div>
-    `;
-
-    el.querySelectorAll('h1,h2,h3,h4').forEach((h) => {
-      (h as HTMLElement).style.cssText =
-        'font-family:"Source Serif 4",serif;font-weight:700;color:#16324F;line-height:1.3;margin-top:18px;margin-bottom:8px;';
-    });
-    el.querySelectorAll('pre').forEach((p) => {
-      (p as HTMLElement).style.cssText =
-        'background:#1E232B;color:#EAEAEA;padding:14px;border-radius:10px;border:1px solid #1E232B;overflow-x:auto;font-size:12px;margin-bottom:16px;';
-    });
-    el.querySelectorAll('code:not(pre code)').forEach((c) => {
-      (c as HTMLElement).style.cssText =
-        'background:#EFEDE7;color:#20242A;padding:2px 5px;border-radius:6px;font-size:.875em;font-family:"JetBrains Mono",monospace;';
-    });
-    el.querySelectorAll('blockquote').forEach((b) => {
-      (b as HTMLElement).style.cssText =
-        'border-left:3px solid #AD8A4E;padding:6px 14px;margin-bottom:16px;background:#EFEDE7;color:#5B6169;font-style:italic;';
-    });
-    el.querySelectorAll('table').forEach((t) => {
-      (t as HTMLElement).style.cssText = 'width:100%;border-collapse:collapse;margin-bottom:16px;';
-      t.querySelectorAll('th,td').forEach((c) => {
-        (c as HTMLElement).style.cssText = 'padding:8px 12px;border:1px solid #DEDAD0;text-align:left;font-size:13px;';
-      });
-      t.querySelectorAll('th').forEach((c) => {
-        (c as HTMLElement).style.cssText += 'background:#EFEDE7;font-weight:600;';
-      });
-    });
-    el.querySelectorAll('img').forEach((img) => {
-      (img as HTMLElement).style.cssText = 'max-width:100%;border-radius:6px;';
-    });
-
-    document.body.appendChild(el);
-
     try {
+      const draft = editorRef.current?.getDraft() ?? notebook;
+      const renderedHtml = await renderSafeMarkdown(draft.content, draft.attachments);
+      const title = draft.title?.trim() || 'Untitled';
+      const palette = THEME_PRESETS[DEFAULT_LIGHT_THEME_ID];
+      el.style.cssText =
+        `padding:40px;font-family:"Source Serif 4",serif;color:${palette.colors.ink};line-height:1.7;background:${palette.colors.bgPaper};`;
+      el.innerHTML = `
+        <h1 style="font-family:'Source Serif 4',serif;font-size:24px;font-weight:600;margin-bottom:8px;color:${palette.colors.accent};">${escHtml(title)}</h1>
+        <hr style="border:none;border-top:1px solid ${palette.colors.border};margin-bottom:20px;">
+        <div style="font-size:14px;">${renderedHtml}</div>
+      `;
+
+      el.querySelectorAll('h1,h2,h3,h4').forEach((h) => {
+        (h as HTMLElement).style.cssText =
+          `font-family:"Source Serif 4",serif;font-weight:700;color:${palette.colors.accent};line-height:1.3;margin-top:18px;margin-bottom:8px;`;
+      });
+      el.querySelectorAll('pre').forEach((p) => {
+        (p as HTMLElement).style.cssText =
+          `background:${palette.derived.codeBg};color:${palette.derived.codeInk};padding:14px;border-radius:10px;border:1px solid ${palette.derived.codeBg};overflow-x:auto;font-size:12px;margin-bottom:16px;`;
+      });
+      el.querySelectorAll('code:not(pre code)').forEach((c) => {
+        (c as HTMLElement).style.cssText =
+          `background:${palette.colors.hover};color:${palette.colors.ink};padding:2px 5px;border-radius:6px;font-size:.875em;font-family:"JetBrains Mono",monospace;`;
+      });
+      el.querySelectorAll('blockquote').forEach((b) => {
+        (b as HTMLElement).style.cssText =
+          `border-left:3px solid ${palette.colors.gold};padding:6px 14px;margin-bottom:16px;background:${palette.colors.hover};color:${palette.colors.inkSoft};font-style:italic;`;
+      });
+      el.querySelectorAll('table').forEach((t) => {
+        (t as HTMLElement).style.cssText = 'width:100%;border-collapse:collapse;margin-bottom:16px;';
+        t.querySelectorAll('th,td').forEach((c) => {
+          (c as HTMLElement).style.cssText = `padding:8px 12px;border:1px solid ${palette.colors.border};text-align:left;font-size:13px;`;
+        });
+        t.querySelectorAll('th').forEach((c) => {
+          (c as HTMLElement).style.cssText += `background:${palette.colors.hover};font-weight:600;`;
+        });
+      });
+      el.querySelectorAll('img').forEach((img) => {
+        (img as HTMLElement).style.cssText = 'max-width:100%;border-radius:6px;';
+      });
+
+      document.body.appendChild(el);
       if (document.fonts?.ready) await document.fonts.ready;
       await Promise.all(
         Array.from(el.querySelectorAll('img')).map(
@@ -368,18 +389,22 @@ export default function NestedEditorPage() {
         })
         .from(el)
         .save();
+      setFileFeedback({ text: 'PDF downloaded.' });
     } catch {
-      alert('Failed to generate PDF. Please try again.');
+      setFileFeedback({ text: 'PDF export failed. Try again.', error: true });
     } finally {
-      document.body.removeChild(el);
+      el.remove();
+      fileActionLock.current = false;
+      setFileAction(null);
     }
   }, [notebook]);
 
   // Export Markdown
   const handleExportMd = useCallback(() => {
     if (!notebook) return;
-    const content = resolveSafeAttachments(notebook.content, notebook.attachments);
-    const title = notebook.title?.trim() || 'untitled';
+    const draft = editorRef.current?.getDraft() ?? notebook;
+    const content = resolveSafeAttachments(draft.content, draft.attachments);
+    const title = draft.title?.trim() || 'untitled';
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -389,6 +414,7 @@ export default function NestedEditorPage() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    setFileFeedback({ text: 'Markdown downloaded.' });
   }, [notebook]);
 
   // Loading View (Anti-flash editor-shaped skeleton)
@@ -398,12 +424,12 @@ export default function NestedEditorPage() {
         style={{
           display: 'flex',
           flexDirection: 'column',
-          height: '100vh',
+          height: '100dvh',
           background: 'var(--bg-app)',
         }}
       >
         {showInitialSkeleton && (
-          <div role="status" aria-busy="true" aria-label="Loading notebook" style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
             <div
               style={{
                 height: 'var(--header-height, 56px)',
@@ -415,8 +441,7 @@ export default function NestedEditorPage() {
                 gap: 10,
               }}
             >
-              <div className="nb-skeleton" style={{ width: 28, height: 28 }} />
-              <div className="nb-skeleton" style={{ width: 'min(220px, 55%)', height: 18 }} />
+              <LoadingStatus className="nb-editor-loading-status">Loading notebook…</LoadingStatus>
             </div>
             <div style={{ padding: '18px 20px', flex: 1, background: 'var(--bg-paper)' }}>
               <div className="nb-skeleton" style={{ width: 'min(340px, 85%)', height: 32, marginBottom: 16 }} />
@@ -438,7 +463,7 @@ export default function NestedEditorPage() {
         style={{
           display: 'flex',
           flexDirection: 'column',
-          height: '100vh',
+          height: '100dvh',
           background: 'var(--bg-app)',
           alignItems: 'center',
           justifyContent: 'center',
@@ -467,7 +492,7 @@ export default function NestedEditorPage() {
       style={{
         display: 'flex',
         flexDirection: 'column',
-        height: '100vh',
+        height: '100dvh',
         overflow: 'hidden',
         background: 'var(--bg-app)',
       }}
@@ -480,10 +505,24 @@ export default function NestedEditorPage() {
         onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
         onExportPdf={handleExportPdf}
         onExportMd={handleExportMd}
-        onImportMd={handleImportNote}
+        onImportFile={handleImportFile}
+        fileAction={fileAction}
         lastSavedAt={lastSavedAt}
         saveStatus={saveStatus}
       />
+
+      {fileAction && (
+        <LoadingStatus className="note-feedback note-file-feedback">
+          {fileAction === 'pdf' ? 'Preparing PDF…' : 'Importing notebook…'}
+        </LoadingStatus>
+      )}
+      {fileFeedback && (
+        <div className={`note-feedback note-file-feedback${fileFeedback.error ? ' note-feedback-error' : ''}`}
+          role={fileFeedback.error ? 'alert' : 'status'}>
+          <span>{fileFeedback.text}</span>
+          <button type="button" title="Dismiss message" aria-label="Dismiss message" onClick={() => setFileFeedback(null)}>×</button>
+        </div>
+      )}
 
       {/* 2. Main Content Area: Sidebar + Editor */}
       <div
@@ -503,11 +542,12 @@ export default function NestedEditorPage() {
           isOpen={isSidebarOpen}
           isMobile={isMobile}
           isCreatingNotebook={isCreatingNotebook}
-          onClose={() => setIsSidebarOpen(false)}
+          onClose={closeSidebar}
           onSelectNotebook={handleSelectNotebook}
           onCreateNotebook={handleCreateNotebook}
           onDeleteNotebook={handleDeleteNotebook}
-          onImportMd={handleImportNote}
+          onImportFile={handleImportFile}
+          isImporting={fileAction === 'import'}
         />
 
         {/* Editor Workspace */}
@@ -541,6 +581,7 @@ export default function NestedEditorPage() {
             />
           )}
           <Editor
+            ref={editorRef}
             note={notebook}
             onUpdate={handleUpdate}
             onSaveStatusChange={handleSaveStatusChange}

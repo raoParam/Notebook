@@ -20,6 +20,7 @@ import { Dropdown, type DropdownItem } from '@/components/ui/Dropdown';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ChevronDownIcon } from '@/components/ui/icons';
+import { LoadingStatus } from '@/components/ui/LoadingStatus';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import { ModulesHeader } from '@/components/modules/ModulesHeader';
 import { ModuleCard } from '@/components/modules/ModuleCard';
@@ -299,9 +300,9 @@ export default function ModulesPage() {
           {/* Loading state (anti-flash delayed skeleton) */}
           {isLoading ? (
             showSkeleton ? (
-              <div role="status" aria-busy="true" aria-label="Loading modules">
-                <div className="nb-skeleton" style={{ height: 22, width: 'min(180px, 55%)', marginBottom: 16 }} />
-                <div className="nb-grid-cards">
+              <div>
+                <LoadingStatus>Loading modules…</LoadingStatus>
+                <div className="nb-grid-cards" aria-hidden="true">
                   {[1, 2, 3].map((i) => (
                     <div
                       key={i}
@@ -318,9 +319,12 @@ export default function ModulesPage() {
             ) : null
           ) : (
             <div className="nb-page-enter">
+              <div className="nb-workspace-heading">
+                <h1 className="nb-page-title">Modules</h1>
+              </div>
               {/* Recently Opened Section */}
               {showRecentSection && (
-                <section style={{ marginBottom: 36 }}>
+                <section className="nb-workspace-section">
                   <div
                     style={{
                       display: 'flex',
@@ -330,16 +334,7 @@ export default function ModulesPage() {
                     }}
                   >
                     <ClockIcon size={15} style={{ color: 'var(--ink-muted)' }} />
-                    <h2
-                      style={{
-                        fontFamily: 'var(--serif-font)',
-                        fontSize: 'var(--font-size-base, 16px)',
-                        fontWeight: 600,
-                        color: 'var(--ink-soft)',
-                        letterSpacing: '-0.01em',
-                        margin: 0,
-                      }}
-                    >
+                    <h2 className="nb-section-title">
                       Recently Opened
                     </h2>
                   </div>
@@ -364,7 +359,7 @@ export default function ModulesPage() {
               )}
 
               {/* All Modules Section */}
-              <section>
+              <section className="nb-workspace-section">
                 {/* Section Header & Toolbar */}
                 <div
                   style={{
@@ -385,15 +380,7 @@ export default function ModulesPage() {
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <GridIcon size={16} style={{ color: 'var(--ink-muted)' }} />
-                      <h2
-                        style={{
-                          fontFamily: 'var(--serif-font)',
-                          fontSize: 'var(--font-size-lg, 18px)',
-                          fontWeight: 700,
-                          color: 'var(--ink)',
-                          margin: 0,
-                        }}
-                      >
+                      <h2 className="nb-section-title">
                         All Modules
                       </h2>
                     </div>
@@ -415,6 +402,7 @@ export default function ModulesPage() {
                     {/* Search Input */}
                     <div className="nb-toolbar-search">
                       <SearchInput
+                        aria-label="Search modules"
                         placeholder="Search modules by name or description…"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}

@@ -19,6 +19,7 @@ import { SearchInput } from '@/components/ui/SearchInput';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FocusStyles } from '@/components/ui/focus-styles';
 import { SettingsModal } from '@/components/SettingsModal';
+import { LoadingStatus } from '@/components/ui/LoadingStatus';
 import { useDelayedLoading } from '@/hooks/useDelayedLoading';
 import {
   CreateNotebookDialog,
@@ -220,7 +221,8 @@ export default function ModuleDetailPage({ params }: PageProps) {
         }}
       >
         {showSkeleton && (
-          <div role="status" aria-busy="true" aria-label="Loading module" style={{ maxWidth: 1100, margin: '0 auto' }}>
+          <div style={{ maxWidth: 1100, margin: '0 auto' }}>
+            <LoadingStatus>Loading module…</LoadingStatus>
             <div className="nb-skeleton" style={{ height: 20, width: 'min(100px, 40%)', marginBottom: 20 }} />
             <div className="nb-skeleton" style={{ height: 36, width: 'min(240px, 75%)', borderRadius: 'var(--radius-control)', marginBottom: 12 }} />
             <div className="nb-skeleton" style={{ height: 16, width: 'min(380px, 100%)', marginBottom: 40 }} />
@@ -277,9 +279,9 @@ export default function ModuleDetailPage({ params }: PageProps) {
     <main
       className="nb-page-container"
       style={{
-        minHeight: '100vh',
-        background: 'var(--bg-app)',
-        color: 'var(--ink)',
+        height: '100dvh',
+        background: 'var(--color-canvas)',
+        color: 'var(--color-text)',
         boxSizing: 'border-box',
         overflowY: 'auto',
       }}
@@ -305,6 +307,7 @@ export default function ModuleDetailPage({ params }: PageProps) {
           {/* Search bar */}
           <div className="nb-toolbar-search">
             <SearchInput
+              aria-label="Search notebooks in this module"
               placeholder="Search notebooks in this module…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -353,13 +356,7 @@ export default function ModuleDetailPage({ params }: PageProps) {
 
         {/* Notebook Cards Grid or Empty States */}
         {displayedNotebooks.length > 0 ? (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))',
-              gap: 18,
-            }}
-          >
+          <div className="nb-grid-cards">
             {displayedNotebooks.map((notebook) => (
               <NotebookCard
                 key={notebook.id}

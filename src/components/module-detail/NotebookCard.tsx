@@ -5,6 +5,7 @@ import type { Notebook } from '@/types/workspace';
 import { Dropdown, type DropdownItem } from '@/components/ui/Dropdown';
 import { IconButton } from '@/components/ui/IconButton';
 import { FocusStyles } from '@/components/ui/focus-styles';
+import { SpinnerIcon } from '@/components/ui/icons';
 import {
   PinIcon,
   MoreHorizontalIcon,
@@ -178,6 +179,8 @@ export function NotebookCard({
               </span>
             )}
           </div>
+
+          {isOpening && <SpinnerIcon size={16} className="nb-opening-spinner" />}
 
           {/* Action Menu Dropdown */}
           <div

@@ -6,29 +6,39 @@
 :root {
   color-scheme: light;
 
-  /* Default Light Palette — Terracotta Studio */
-  --bg-app: #F6F0E8;
-  --bg-paper: #FCF9F6;
-  --bg-sidebar: #E5D8CB;
-  --ink: #272421;
-  --ink-soft: #655F5A;
-  --ink-muted: #847E78;
-  --accent: #B85C43;
-  --accent-soft: #A2513B;
-  --gold: #AE6D47;
-  --border: #CCC1B5;
+  /* Default Light Palette — Evergreen */
+  --bg-app: #F7F4EE;
+  --bg-paper: #FBF9F5;
+  --bg-sidebar: #DDE1D7;
+  --ink: #191714;
+  --ink-soft: #56534D;
+  --ink-muted: #605C56;
+  --accent: #29382B;
+  --accent-soft: #243126;
+  --gold: #D99563;
+  --border: #DDD7CE;
   --danger: #B5382A;
   --danger-hover: #94271B;
-  --hover: #E1CEBE;
+  --hover: #EAECE4;
   --success: #2E6F49;
   --warning: #96651B;
   --info: #3C6582;
-  --code-bg: #26221F;
+  --code-bg: #2F302D;
   --code-ink: #FAF8F5;
+
+  /* 60% canvas, 30% ink and structure, 10% accent */
+  --color-primary: var(--bg-app);
+  --color-secondary: var(--ink);
+  --color-additional: var(--accent);
+  --color-additional-ink: color-mix(in srgb, var(--color-additional) 42%, var(--color-secondary));
+  --color-additional-tint: color-mix(in srgb, var(--color-additional) 9%, var(--bg-paper));
 
   /* Typography */
   --font: 'Inter', sans-serif;
   --serif-font: 'Source Serif 4', Georgia, serif;
+  --font-display: var(--serif-font);
+  --type-page-title: clamp(2rem, 1.55rem + 2vw, 3.25rem);
+  --type-section-title: clamp(1.2rem, 1.1rem + 0.45vw, 1.5rem);
   --mono-font: 'JetBrains Mono', monospace;
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
@@ -54,7 +64,13 @@
   --radius-sm: 6px;
   --radius-control: 8px;
   --radius-panel: 12px;
-  --sidebar-width: 260px;
+  --sidebar-width: 274px;
+  --workspace-gutter: clamp(16px, 3vw, 42px);
+  --editor-gutter: clamp(18px, 2.5vw, 40px);
+  --color-elevated: var(--hover);
+  --color-overlay: rgb(15 14 11 / 46%);
+  --color-muted-warm: #77736D;
+  --color-selected: color-mix(in srgb, var(--accent) 11%, var(--bg-paper));
   --header-height: 56px;
 
   /* Elevation */
@@ -65,54 +81,56 @@
   --motion-fast: 120ms;
   --motion-base: 180ms;
   --motion-slow: 240ms;
-  --motion-exit: 140ms;
+  --motion-exit: 150ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* Semantic aliases for application components */
-  --color-canvas: var(--bg-app);
+  --color-canvas: var(--color-primary);
   --color-surface: var(--bg-paper);
   --color-surface-muted: var(--bg-sidebar);
   --color-surface-hover: var(--hover);
-  --color-text: var(--ink);
+  --color-text: var(--color-secondary);
   --color-text-secondary: var(--ink-soft);
   --color-text-muted: var(--ink-muted);
   --color-border: var(--border);
   --color-border-strong: var(--ink-muted);
-  --color-action-primary: var(--accent);
+  --color-action-primary: var(--color-additional);
   --color-action-primary-hover: var(--accent-soft);
   --color-action-primary-text: #FFFFFF;
   --color-feedback-success: var(--success);
   --color-feedback-warning: var(--warning);
   --color-feedback-danger: var(--danger);
   --color-feedback-info: var(--info);
-  --color-focus-ring: var(--accent);
+  --color-focus-ring: var(--color-additional-ink);
 }
 
 .dark {
   color-scheme: dark;
-  /* Default Dark Palette — Terracotta Studio */
-  --bg-app: #171311;
-  --bg-paper: #201916;
-  --bg-sidebar: #30231F;
-  --ink: #E3DFDA;
-  --ink-soft: #A9A49F;
-  --ink-muted: #89847F;
-  --accent: #E17B5B;
-  --accent-soft: #E58D72;
-  --gold: #DB9769;
-  --border: #4D413D;
+  /* Default Dark Palette — Evergreen */
+  --bg-app: #191A17;
+  --bg-paper: #24251F;
+  --bg-sidebar: #20211D;
+  --ink: #F1EEE6;
+  --ink-soft: #AAA69B;
+  --ink-muted: #AAA69B;
+  --accent: #344735;
+  --accent-soft: #2E3E2F;
+  --gold: #D99563;
+  --border: #3B3C34;
   --danger: #E58A7E;
   --danger-hover: #F1A398;
-  --hover: #452E26;
+  --hover: #2C2D26;
   --success: #7CC292;
   --warning: #DFB468;
   --info: #8CB4CC;
-  --code-bg: #110E0C;
-  --code-ink: #E3DFDA;
+  --code-bg: #0F110E;
+  --code-ink: #F1EEE6;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
   --shadow: 0 12px 28px rgb(0 0 0 / 45%);
-  --color-action-primary-text: #141312;
+  --color-action-primary-text: #FFFFFF;
+  --color-muted-warm: var(--ink-muted);
+  --color-selected: color-mix(in srgb, var(--accent) 62%, var(--bg-paper));
 }
 
 @media (prefers-reduced-motion: reduce) {

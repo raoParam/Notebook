@@ -184,7 +184,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 function applyFontsToDOM(fonts: FontSettings) {
   if (typeof document === 'undefined') return;
   const ui = cleanFont(fonts.uiFont);
-  const serif = cleanFont(fonts.serifFont);
+  const serif = cleanFont(fonts.serifFont).replace(/^Source Serif 4(?=,|$)/, '"Source Serif 4"');
   const mono = cleanFont(fonts.monoFont);
 
   const root = document.documentElement;

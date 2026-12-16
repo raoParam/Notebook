@@ -2,6 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { LoadingStatus } from '@/components/ui/LoadingStatus';
 import { db, DEFAULT_MODULE_ID } from '@/lib/db';
 import { getModule, getNotebookSlug } from '@/lib/workspace';
 
@@ -86,37 +87,10 @@ function RootRedirector() {
   }, [router, searchParams]);
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        height: '100vh',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'var(--bg-app)',
-      }}
-    >
-      <div style={{ textAlign: 'center' }}>
-        <svg
-          className="animate-spin-slow"
-          style={{
-            margin: '0 auto 12px',
-            display: 'block',
-            color: 'var(--accent)',
-          }}
-          width="28"
-          height="28"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-        >
-          <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-        </svg>
-        <p style={{ color: 'var(--ink-muted)', fontSize: 14 }}>
-          {status === 'redirecting' ? 'Opening notebook…' : 'Loading workspace…'}
-        </p>
-      </div>
+    <div className="nb-loading-screen">
+      <LoadingStatus>
+        {status === 'redirecting' ? 'Opening notebook…' : 'Loading workspace…'}
+      </LoadingStatus>
     </div>
   );
 }
@@ -125,16 +99,8 @@ export default function RootPage() {
   return (
     <Suspense
       fallback={
-        <div
-          style={{
-            display: 'flex',
-            height: '100vh',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'var(--bg-app)',
-          }}
-        >
-          <p style={{ color: 'var(--ink-muted)', fontSize: 14 }}>Loading…</p>
+        <div className="nb-loading-screen">
+          <LoadingStatus>Loading workspace…</LoadingStatus>
         </div>
       }
     >

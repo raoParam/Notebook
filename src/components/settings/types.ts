@@ -11,7 +11,7 @@ export interface SettingsModalProps {
   onRemovePairing?: (id: string) => Promise<void>;
 }
 
-export type SettingsTab = 'appearance' | 'sync';
+export type SettingsTab = 'appearance' | 'sync' | 'help';
 export type ImportMode = 'file' | 'text';
 
 export interface ColorFieldDefinition {
