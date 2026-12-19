@@ -209,3 +209,37 @@ export function computeElementsBoundingBox(
 
   return { minX, minY, maxX, maxY };
 }
+
+export interface PinchStartState {
+  startZoom: number;
+  startPan: Point;
+  startMid: Point;
+  startDist: number;
+}
+
+/**
+ * Computes the next zoom and pan from a two-finger pinch/pan gesture,
+ * keeping the world point under `startMid` anchored under `currMid`.
+ */
+export function computePinchPanZoom(
+  start: PinchStartState,
+  currMid: Point,
+  currDist: number,
+  minZoom = 0.2,
+  maxZoom = 3
+): { zoom: number; pan: Point } {
+  const safeStartDist = Math.max(start.startDist, 1);
+  const scale = currDist / safeStartDist;
+  const zoom = Math.min(maxZoom, Math.max(minZoom, start.startZoom * scale));
+
+  const worldMidX = (start.startMid.x - start.startPan.x) / start.startZoom;
+  const worldMidY = (start.startMid.y - start.startPan.y) / start.startZoom;
+
+  return {
+    zoom,
+    pan: {
+      x: currMid.x - worldMidX * zoom,
+      y: currMid.y - worldMidY * zoom,
+    },
+  };
+}

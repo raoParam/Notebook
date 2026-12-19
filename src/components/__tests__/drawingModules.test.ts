@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computePinchPanZoom,
   distanceToSegment,
   elementIntersectsBox,
   generateId,
@@ -135,5 +136,35 @@ describe('drawing/geometry', () => {
     // clientX = 110 (100 inside canvas), clientY = 180 (160 inside canvas)
     const converted = screenToWorld(110, 180, mockCanvas, pan, zoom);
     expect(converted).toEqual(worldPt);
+  });
+
+  it('computes two-finger pan and pinch-zoom with anchored midpoint', () => {
+    const start = {
+      startZoom: 1,
+      startPan: { x: 0, y: 0 },
+      startMid: { x: 100, y: 100 },
+      startDist: 100,
+    };
+
+    // Pure two-finger pan right/down
+    expect(computePinchPanZoom(start, { x: 140, y: 75 }, 100)).toEqual({
+      zoom: 1,
+      pan: { x: 40, y: -25 },
+    });
+
+    // Pinch zoom in (2x) around startMid keeps (100, 100) anchored
+    expect(computePinchPanZoom(start, { x: 100, y: 100 }, 200)).toEqual({
+      zoom: 2,
+      pan: { x: -100, y: -100 },
+    });
+
+    // Simultaneous pinch (0.5x) + pan to (150, 120) keeps world (100, 100) at screen (150, 120)
+    const combined = computePinchPanZoom(start, { x: 150, y: 120 }, 50);
+    expect(combined.zoom).toBe(0.5);
+    expect(worldToScreen(100, 100, combined.pan, combined.zoom)).toEqual({ x: 150, y: 120 });
+
+    // Clamps zoom to [0.2, 3]
+    expect(computePinchPanZoom(start, { x: 100, y: 100 }, 1000).zoom).toBe(3);
+    expect(computePinchPanZoom(start, { x: 100, y: 100 }, 5).zoom).toBe(0.2);
   });
 });

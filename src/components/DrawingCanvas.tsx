@@ -5,11 +5,13 @@ import { createPortal } from 'react-dom';
 import { CANVAS_COLORS } from './drawing/constants';
 import { DrawingHeader } from './drawing/DrawingHeader';
 import {
+  computePinchPanZoom,
   elementIntersectsBox,
   generateId,
   getElementBounds,
   hitTestElement,
   hitTestHandles,
+  type PinchStartState,
   screenToWorld as toWorldPoint,
   worldToScreen as toScreenPoint,
 } from './drawing/geometry';
@@ -71,9 +73,23 @@ export function DrawingCanvas({ onInsert, onClose, isClosing = false }: DrawingC
   // Canvas viewport: pan & zoom
   const [zoom, setZoom] = useState<number>(1);
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
+  const zoomRef = useRef<number>(zoom);
+  const panRef = useRef<Point>(pan);
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
+  useEffect(() => {
+    panRef.current = pan;
+  }, [pan]);
+
   const [isSpacePressed, setIsSpacePressed] = useState<boolean>(false);
   const isSpacePressedRef = useRef<boolean>(false);
   const panStartRef = useRef<Point>({ x: 0, y: 0 });
+
+  // Multi-touch pinch-zoom & two-finger pan tracking
+  const activePointersRef = useRef<Map<number, Point>>(new Map());
+  const pinchStartRef = useRef<PinchStartState | null>(null);
+  const isTwoFingerGestureRef = useRef<boolean>(false);
 
   // Elements & History
   const [elements, setElements] = useState<DrawingElement[]>([]);
@@ -431,12 +447,82 @@ export function DrawingCanvas({ onInsert, onClose, isClosing = false }: DrawingC
     };
   }, [tool, selectedIds, textEditor, undo, redo, deleteSelected, duplicateSelected, commitText, onClose]);
 
+  const getTwoFingerMetrics = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || activePointersRef.current.size < 2) return null;
+    const pts = Array.from(activePointersRef.current.values());
+    const p1 = pts[0];
+    const p2 = pts[1];
+    const rect = canvas.getBoundingClientRect();
+    return {
+      mid: {
+        x: (p1.x + p2.x) / 2 - rect.left,
+        y: (p1.y + p2.y) / 2 - rect.top,
+      },
+      dist: Math.hypot(p2.x - p1.x, p2.y - p1.y),
+    };
+  }, []);
+
+  const cancelSinglePointerAction = useCallback(() => {
+    const action = currentActionRef.current;
+    if (action === 'drawing') {
+      currentElementRef.current = null;
+      render();
+    } else if (action === 'marquee') {
+      marqueeRef.current = null;
+      render();
+    } else if ((action === 'moving' || action === 'resizing') && origElementsBoundsRef.current.length > 0) {
+      const origMap = new Map(origElementsBoundsRef.current.map((item) => [item.id, item]));
+      setElements((prev) =>
+        prev.map((el) => {
+          const orig = origMap.get(el.id);
+          if (!orig) return el;
+          return {
+            ...el,
+            x: orig.x,
+            y: orig.y,
+            width: orig.width,
+            height: orig.height,
+            points: orig.points ? orig.points.map((p) => ({ ...p })) : el.points,
+          };
+        })
+      );
+    }
+    activeHandleRef.current = null;
+    setActiveAction('idle');
+  }, [render, setActiveAction]);
+
   // Pointer Down Handler
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
       if (textEditor) commitText();
 
-      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+
+      if (e.pointerType === 'touch') {
+        activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointersRef.current.size >= 2) {
+          if (!isTwoFingerGestureRef.current) {
+            cancelSinglePointerAction();
+            isTwoFingerGestureRef.current = true;
+            const metrics = getTwoFingerMetrics();
+            if (metrics) {
+              pinchStartRef.current = {
+                startZoom: zoomRef.current,
+                startPan: { ...panRef.current },
+                startMid: metrics.mid,
+                startDist: metrics.dist,
+              };
+            }
+            setActiveAction('panning');
+          }
+          return;
+        }
+        if (isTwoFingerGestureRef.current) {
+          return;
+        }
+      }
+
       const world = screenToWorld(e.clientX, e.clientY);
       dragStartRef.current = world;
 
@@ -580,12 +666,29 @@ export function DrawingCanvas({ onInsert, onClose, isClosing = false }: DrawingC
       render,
       setActiveAction,
       updateSelection,
+      cancelSinglePointerAction,
+      getTwoFingerMetrics,
     ]
   );
 
   // Pointer Move Handler
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (e.pointerType === 'touch' && activePointersRef.current.has(e.pointerId)) {
+        activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (isTwoFingerGestureRef.current) {
+          if (activePointersRef.current.size >= 2 && pinchStartRef.current) {
+            const metrics = getTwoFingerMetrics();
+            if (metrics) {
+              const next = computePinchPanZoom(pinchStartRef.current, metrics.mid, metrics.dist);
+              setZoom(next.zoom);
+              setPan(next.pan);
+            }
+          }
+          return;
+        }
+      }
+
       const world = screenToWorld(e.clientX, e.clientY);
 
       // Panning
@@ -723,12 +826,25 @@ export function DrawingCanvas({ onInsert, onClose, isClosing = false }: DrawingC
         render();
       }
     },
-    [tool, selectedIds, selectedElements, elements, screenToWorld, pushHistory, render, updateSelection]
+    [tool, selectedIds, selectedElements, elements, screenToWorld, pushHistory, render, updateSelection, getTwoFingerMetrics]
   );
 
   // Pointer Up Handler
-  const handlePointerUp = useCallback(() => {
-    if (currentActionRef.current === 'marquee') {
+  const handlePointerUp = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (e.pointerType === 'touch') {
+        activePointersRef.current.delete(e.pointerId);
+        if (isTwoFingerGestureRef.current) {
+          if (activePointersRef.current.size === 0) {
+            isTwoFingerGestureRef.current = false;
+            pinchStartRef.current = null;
+            setActiveAction('idle');
+          }
+          return;
+        }
+      }
+
+      if (currentActionRef.current === 'marquee') {
       marqueeRef.current = null;
       render();
     } else if (currentActionRef.current === 'drawing' && currentElementRef.current) {
@@ -1100,7 +1216,7 @@ export function DrawingCanvas({ onInsert, onClose, isClosing = false }: DrawingC
                         color: 'var(--ink-soft)',
                       }}
                     >
-                      Drag on canvas to draw. Use <strong>Styles</strong> for colors &amp; stroke, and <strong>− / + / Fit</strong> above to zoom.
+                      Drag to draw. Use two fingers to pan and pinch to zoom. Use <strong>Styles</strong> for colors &amp; stroke.
                     </div>
                   )}
                   <button
